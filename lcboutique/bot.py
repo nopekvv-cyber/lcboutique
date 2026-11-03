@@ -567,13 +567,17 @@ class LCBoutiqueBot:
 
     # ---------- editarea postărilor (comanda /pret și mini-aplicația) ----------
 
-    async def edit_post(self, post: StoredPost, product: dict, price_lei: int, category: str) -> StoredPost:
-        """Rescrie postarea cu datele noi. Dacă se schimbă topicul, postarea e mutată (republicată)."""
+    async def edit_post(
+        self, post: StoredPost, product: dict, price_lei: int, category: str, repost: bool = False
+    ) -> StoredPost:
+        """Rescrie postarea cu datele noi. Dacă se schimbă topicul (sau repost=True), postarea e republicată."""
         new_text = format_post(Product(**product), price_lei)
         if fits_caption(new_text) is False and post.is_caption:
             raise ValueError("Textul este prea lung pentru a fi sub poze (maxim 1024 de caractere).")
         legacy = post.extra.get("legacy", False)
-        moved = (
+        if repost and legacy:
+            raise ValueError("Postare veche: nu o pot republica (nu îi știu toate pozele).")
+        moved = repost or (
             not legacy and category != post.category and self.topics.thread_for(category) != post.thread_id
         )
         if moved:
@@ -604,6 +608,30 @@ class LCBoutiqueBot:
         except BadRequest as exc:
             if "not modified" not in str(exc).lower():
                 raise
+
+    async def remove_photo(self, post: StoredPost, index: int) -> StoredPost:
+        """Scoate o poză din postare (șterge mesajul ei din grup). Textul rămâne pe altă poză."""
+        if post.extra.get("legacy"):
+            raise ValueError("Postare veche: pozele se pot șterge doar direct din Telegram.")
+        if not 0 <= index < len(post.media):
+            raise ValueError("Poza nu există.")
+        if len(post.media) == 1:
+            raise ValueError("Postarea trebuie să aibă cel puțin o poză.")
+        media_ids = post.message_ids[: len(post.media)]
+        removed_id = media_ids[index]
+        if post.is_caption and removed_id == post.text_message_id:
+            # textul era sub această poză: îl punem pe poza următoare (sau pe cea dinainte)
+            holder = media_ids[index + 1] if index + 1 < len(media_ids) else media_ids[index - 1]
+            text = format_post(Product(**post.product), post.price_lei)
+            await self.app.bot.edit_message_caption(
+                self.cfg.target_chat_id, holder, caption=text, parse_mode=ParseMode.HTML
+            )
+            post.text_message_id = holder
+        await self._delete_messages([removed_id])
+        post.media = post.media[:index] + post.media[index + 1 :]
+        post.message_ids = [m for m in post.message_ids if m != removed_id]
+        self.storage.update_post(post)
+        return post
 
     async def delete_post(self, post: StoredPost) -> None:
         if post.extra.get("legacy"):

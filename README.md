@@ -31,10 +31,11 @@ Culori: marsala, negru, roșu, roz
 
 În chatul privat cu botul apare butonul **📝 Editare** (sau scrieți `/app`). Din ea puteți:
 
-- căuta postările publicate (după cod sau nume) și filtra pe topic;
-- schimba denumirea, codul, prețul, mărimile, materialul, compoziția, culorile, măsurătorile;
-- schimba topicul (postarea se mută automat în topicul nou) sau șterge postarea;
-- la **Setări**: cursul grivnei și al dolarului și costul transportului.
+- vedea toate produsele ca într-un catalog (poză, preț, cod), căuta după cod/nume și filtra pe topic;
+- schimba prețul (cu butoanele −50 / +50 sau scris), denumirea, codul, mărimile, culorile, materialul,
+  compoziția și măsurătorile — cu previzualizare „așa o văd clientele” înainte de salvare;
+- scoate poze din postare, muta produsul în alt topic, „ridica sus” produsul (îl republică) sau îl puteți șterge;
+- la **Setări**: cursul grivnei și al dolarului și costul transportului, cu un exemplu de calcul.
 
 Acces au doar membrele grupului privat sursă, administratoarele grupului de vânzare și `ALLOWED_USER_IDS`.
 

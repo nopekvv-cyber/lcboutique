@@ -3,302 +3,599 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LC boutique · Editare</title>
+<title>LC boutique</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: var(--tg-theme-bg-color, #ffffff);
-    --bg2: var(--tg-theme-secondary-bg-color, #f2f2f7);
-    --text: var(--tg-theme-text-color, #111111);
-    --hint: var(--tg-theme-hint-color, #8e8e93);
-    --accent: var(--tg-theme-button-color, #c0507a);
-    --accent-text: var(--tg-theme-button-text-color, #ffffff);
-    --danger: var(--tg-theme-destructive-text-color, #d93025);
-    --line: color-mix(in srgb, var(--hint) 25%, transparent);
+    --bg: var(--tg-theme-secondary-bg-color, #f4f1f2);
+    --card: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #1d1a1c);
+    --hint: var(--tg-theme-hint-color, #8a8287);
+    --rose: #b5426e;
+    --rose-soft: #f8e6ee;
+    --rose-text: #ffffff;
+    --danger: #d33b3b;
+    --ok: #2e9b5f;
+    --line: rgba(120, 100, 110, .16);
+    --shadow: 0 1px 2px rgba(60, 20, 40, .06), 0 4px 14px rgba(60, 20, 40, .06);
+    --radius: 18px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg2); color: var(--text);
-    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  header { position: sticky; top: 0; z-index: 5; background: var(--bg2); padding: 12px 16px 8px; }
-  .tabs { display: flex; gap: 6px; background: var(--bg); border-radius: 12px; padding: 4px; }
-  .tabs button { flex: 1; border: 0; background: none; color: var(--text); padding: 8px; border-radius: 9px; font: inherit; }
-  .tabs button.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
-  .filters { display: flex; gap: 8px; margin-top: 8px; }
-  input, select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--bg);
-    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  textarea { resize: vertical; min-height: 70px; }
-  .filters select { max-width: 42%; }
-  main { padding: 4px 16px 32px; }
-  .card { display: flex; gap: 12px; align-items: center; background: var(--bg); border-radius: 14px;
-    padding: 10px; margin-top: 8px; cursor: pointer; }
-  .thumb { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--line); flex: none; }
-  .card .info { min-width: 0; flex: 1; }
-  .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sub { color: var(--hint); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .price { font-weight: 700; white-space: nowrap; }
-  .panel { background: var(--bg); border-radius: 14px; padding: 14px; margin-top: 8px; }
-  label { display: block; font-size: 13px; color: var(--hint); margin: 12px 0 4px; }
-  label:first-child { margin-top: 0; }
-  .row { display: flex; gap: 8px; }
-  .row > div { flex: 1; }
-  .btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 13px; font: inherit;
-    font-weight: 600; margin-top: 10px; background: var(--accent); color: var(--accent-text); }
-  .btn.ghost { background: var(--bg); color: var(--accent); }
-  .btn.danger { background: var(--bg); color: var(--danger); }
-  .btn:disabled { opacity: .5; }
-  .back { border: 0; background: none; color: var(--accent); font: inherit; padding: 8px 0; }
-  .hero { width: 100%; max-height: 300px; object-fit: contain; border-radius: 12px; background: var(--line); }
-  .note { color: var(--hint); font-size: 13px; margin-top: 6px; }
-  .empty { text-align: center; color: var(--hint); padding: 40px 0; }
-  .toast { position: fixed; left: 16px; right: 16px; bottom: 20px; background: var(--text); color: var(--bg);
-    padding: 12px 14px; border-radius: 12px; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.on { opacity: .92; }
+  :root.dark {
+    --rose: #e68aad;
+    --rose-soft: rgba(230, 138, 173, .15);
+    --rose-text: #2a1020;
+    --line: rgba(255, 255, 255, .1);
+    --shadow: none;
+    --danger: #ff6b6b;
+    --ok: #4cc584;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--card);
+    border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 14px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--rose); }
+  textarea { resize: vertical; min-height: 84px; }
   .hidden { display: none !important; }
-  a { color: var(--accent); }
+
+  /* ---------- antet ---------- */
+  .top { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: 14px 16px 10px; }
+  .brand { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .brand h1 { margin: 0; font: 600 26px/1.1 Georgia, "Times New Roman", serif; letter-spacing: .3px; }
+  .brand h1 span { color: var(--rose); }
+  .brand .count { color: var(--hint); font-size: 15px; }
+  .search { position: relative; }
+  .search input { padding-left: 44px; border-radius: 16px; background: var(--card); border-color: transparent; box-shadow: var(--shadow); }
+  .search svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--hint); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 2px; margin: 0 -16px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 0; border-radius: 999px; padding: 9px 15px; background: var(--card);
+    box-shadow: var(--shadow); font-size: 15px; white-space: nowrap; }
+  .chip.on { background: var(--rose); color: var(--rose-text); font-weight: 600; }
+  .chip small { opacity: .7; margin-left: 4px; }
+
+  /* ---------- grila de produse ---------- */
+  main { padding: 6px 16px calc(96px + var(--safe-bottom)); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .item { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+    border: 0; padding: 0; text-align: left; display: flex; flex-direction: column; }
+  .item .pic { position: relative; aspect-ratio: 4 / 5; background: var(--rose-soft); }
+  .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pill { position: absolute; left: 8px; bottom: 8px; background: rgba(255, 255, 255, .94); color: #1d1a1c;
+    font-weight: 700; font-size: 15px; padding: 4px 10px; border-radius: 999px; }
+  .tag { position: absolute; right: 8px; top: 8px; background: rgba(0, 0, 0, .55); color: #fff;
+    font-size: 12px; padding: 3px 8px; border-radius: 999px; }
+  .item .meta { padding: 10px 12px 12px; }
+  .item .name { font-weight: 600; font-size: 15px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+  .item .code { color: var(--hint); font-size: 13px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .skeleton { background: linear-gradient(90deg, var(--card) 0%, var(--rose-soft) 50%, var(--card) 100%);
+    background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: var(--radius); aspect-ratio: 4 / 6; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .empty { text-align: center; color: var(--hint); padding: 56px 24px; }
+  .empty b { display: block; color: var(--text); font-size: 19px; margin-bottom: 6px; }
+  .more { display: block; margin: 16px auto 0; border: 0; background: var(--card); box-shadow: var(--shadow);
+    border-radius: 999px; padding: 12px 22px; color: var(--rose); font-weight: 600; }
+
+  /* ---------- editor ---------- */
+  .bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px;
+    background: var(--bg); padding: 10px 8px; }
+  .bar .back { border: 0; background: none; color: var(--rose); font-weight: 600; padding: 8px 10px; font-size: 17px; }
+  .bar .title { font-weight: 600; flex: 1; text-align: center; margin-right: 76px; }
+  .photos { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 16px 4px;
+    margin: 0 -16px; scrollbar-width: none; }
+  .photos::-webkit-scrollbar { display: none; }
+  .photo { position: relative; flex: none; width: 72%; aspect-ratio: 4 / 5; border-radius: var(--radius);
+    overflow: hidden; background: var(--rose-soft); scroll-snap-align: start; }
+  .photo:first-child { width: 78%; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo .video { display: grid; place-items: center; height: 100%; font-size: 42px; }
+  .photo .x { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 50%; border: 0;
+    background: rgba(0, 0, 0, .55); color: #fff; font-size: 20px; line-height: 38px; padding: 0; }
+  .photo .num { position: absolute; left: 10px; bottom: 10px; color: #fff; font-size: 13px; background: rgba(0,0,0,.45);
+    padding: 2px 8px; border-radius: 999px; }
+  .section { background: var(--card); border-radius: var(--radius); padding: 16px; margin-top: 12px; box-shadow: var(--shadow); }
+  .section h3 { margin: 0 0 12px; font-size: 13px; letter-spacing: .6px; text-transform: uppercase; color: var(--hint); font-weight: 600; }
+  .field + .field { margin-top: 12px; }
+  .field label { display: block; font-size: 14px; color: var(--hint); margin: 0 0 6px 2px; }
+  .price { display: flex; align-items: center; gap: 10px; }
+  .step { flex: none; width: 56px; height: 56px; border-radius: 16px; border: 0; background: var(--rose-soft);
+    color: var(--rose); font-size: 17px; font-weight: 700; }
+  .price .val { position: relative; flex: 1; }
+  .price input { text-align: center; font-size: 30px; font-weight: 700; padding: 8px 40px 8px 12px; height: 56px; }
+  .price .val span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--hint); font-weight: 600; }
+  .hint { color: var(--hint); font-size: 13px; margin-top: 8px; }
+  .colors { display: flex; flex-wrap: wrap; gap: 8px; }
+  .color { display: inline-flex; align-items: center; gap: 4px; background: var(--rose-soft); color: var(--text);
+    border-radius: 999px; padding: 7px 6px 7px 14px; font-size: 16px; }
+  .color button { border: 0; background: none; color: var(--hint); width: 26px; height: 26px; font-size: 18px; padding: 0; }
+  .add-color { display: flex; gap: 8px; margin-top: 10px; }
+  .add-color button { flex: none; border: 0; border-radius: 14px; padding: 0 16px; background: var(--rose-soft); color: var(--rose); font-weight: 600; }
+  .note { background: var(--rose-soft); border-radius: 14px; padding: 12px 14px; font-size: 15px; margin-top: 12px; }
+
+  /* previzualizare ca în Telegram */
+  .bubble { background: var(--bg); border-radius: 16px; overflow: hidden; }
+  .bubble img { width: 100%; max-height: 220px; object-fit: cover; display: block; }
+  .bubble .txt { padding: 10px 14px 12px; white-space: pre-wrap; font-size: 15px; line-height: 1.45; }
+  .bubble .txt b { font-weight: 700; }
+  .warn { color: var(--danger); font-size: 14px; margin-top: 8px; }
+
+  .actions { margin-top: 12px; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+  .action { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; padding: 16px;
+    text-align: left; font-size: 17px; text-decoration: none; color: var(--text); }
+  .action + .action { border-top: 1px solid var(--line); }
+  .action .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--rose-soft); flex: none; }
+  .action small { display: block; color: var(--hint); font-size: 13px; }
+  .action.danger { color: var(--danger); }
+  .action:disabled { opacity: .45; }
+
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 12px 16px calc(12px + var(--safe-bottom));
+    background: var(--card); box-shadow: 0 -4px 20px rgba(0, 0, 0, .08); transform: translateY(110%); transition: transform .25s; }
+  .savebar.on { transform: none; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 16px; padding: 16px; font-weight: 700; font-size: 17px;
+    background: var(--rose); color: var(--rose-text); }
+  .btn:disabled { opacity: .55; }
+
+  /* ---------- setări ---------- */
+  .example { background: var(--rose-soft); border-radius: 14px; padding: 12px 14px; margin-top: 14px; font-size: 15px; }
+  .example b { font-size: 18px; }
+  .topics-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .topics-list span { background: var(--bg); border-radius: 999px; padding: 5px 11px; font-size: 14px; }
+  .help li { margin: 6px 0; }
+  .help { padding-left: 20px; margin: 0; font-size: 15px; }
+
+  /* ---------- meniu jos ---------- */
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; background: var(--card);
+    border-top: 1px solid var(--line); padding-bottom: var(--safe-bottom); }
+  .tabbar button { flex: 1; border: 0; background: none; padding: 9px 0 10px; color: var(--hint); font-size: 13px; font-weight: 600; }
+  .tabbar button .i { display: block; font-size: 22px; line-height: 1.2; filter: grayscale(1); opacity: .7; }
+  .tabbar button.on { color: var(--rose); }
+  .tabbar button.on .i { filter: none; opacity: 1; }
+
+  .toast { position: fixed; left: 16px; right: 16px; bottom: calc(90px + var(--safe-bottom)); z-index: 30; text-align: center;
+    background: #1d1a1c; color: #fff; padding: 14px 16px; border-radius: 14px; font-size: 16px;
+    opacity: 0; transform: translateY(8px); transition: all .2s; pointer-events: none; }
+  .toast.on { opacity: .96; transform: none; }
+  .toast.err { background: var(--danger); }
 </style>
 </head>
 <body>
-<header>
-  <div class="tabs">
-    <button id="tab-posts" class="on">Postări</button>
-    <button id="tab-settings">Setări</button>
-  </div>
-  <div class="filters" id="filters">
-    <input id="search" type="search" placeholder="Caută cod sau nume…" autocomplete="off">
-    <select id="topic-filter"><option value="">Toate topicurile</option></select>
-  </div>
-</header>
 
-<main>
-  <section id="list"></section>
-  <button id="more" class="btn ghost hidden">Mai multe</button>
+<!-- ============ PRODUSE ============ -->
+<section id="view-list">
+  <div class="top">
+    <div class="brand"><h1>LC <span>boutique</span></h1><div class="count" id="count"></div></div>
+    <div class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Caută după cod sau denumire" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <main>
+    <div class="grid" id="grid"></div>
+    <button class="more hidden" id="more">Arată mai multe</button>
+  </main>
+</section>
 
-  <section id="editor" class="hidden">
-    <button class="back" id="back">‹ Înapoi la listă</button>
-    <img id="e-photo" class="hero" alt="">
-    <div class="panel">
-      <label for="e-title">Denumire</label><input id="e-title">
-      <div class="row">
-        <div><label for="e-code">Cod/Model</label><input id="e-code"></div>
-        <div><label for="e-price">Preț (lei)</label><input id="e-price" type="number" inputmode="numeric" min="1"></div>
+<!-- ============ EDITARE ============ -->
+<section id="view-edit" class="hidden">
+  <div class="bar"><button class="back" id="back">‹ Înapoi</button><div class="title">Editare produs</div></div>
+  <main style="padding-top:0">
+    <div class="photos" id="photos"></div>
+    <div class="note hidden" id="legacy-note">Postare mai veche: se pot schimba textul și prețul. Pozele, mutarea și
+      ștergerea se fac direct în Telegram.</div>
+
+    <div class="section">
+      <h3>Preț</h3>
+      <div class="price">
+        <button class="step" data-step="-50">−50</button>
+        <div class="val"><input id="f-price" type="number" inputmode="numeric" min="1"><span>lei</span></div>
+        <button class="step" data-step="50">+50</button>
       </div>
-      <label for="e-sizes">Mărimi</label><input id="e-sizes">
-      <label for="e-material">Material</label><input id="e-material">
-      <label for="e-composition">Compoziție</label><input id="e-composition">
-      <label for="e-colors">Culori (separate prin virgulă)</label><input id="e-colors">
-      <label for="e-measurements">Măsurători (câte una pe rând)</label><textarea id="e-measurements"></textarea>
-      <label for="e-category">Topic</label><select id="e-category"><option value="">— necunoscut —</option></select>
-      <div class="note hidden" id="e-legacy">Postare veche: textul și prețul se pot edita. Mutarea în alt topic și
-        ștergerea se fac direct din Telegram.</div>
-      <div class="note" id="e-calc"></div>
+      <div class="hint" id="calc"></div>
     </div>
-    <button class="btn" id="save">Salvează</button>
-    <a class="btn ghost" id="open-post" target="_blank" style="text-align:center;text-decoration:none">Vezi postarea</a>
-    <button class="btn danger" id="delete">Șterge postarea</button>
-  </section>
 
-  <section id="settings" class="hidden">
-    <div class="panel">
-      <label for="s-uah">1 grivnă = … lei</label><input id="s-uah" type="number" step="0.01" inputmode="decimal">
-      <label for="s-usd">1 dolar = … lei</label><input id="s-usd" type="number" step="0.1" inputmode="decimal">
-      <label for="s-ship">Transport / cheltuieli (lei)</label><input id="s-ship" type="number" inputmode="numeric">
-      <div class="note">Se aplică produselor publicate de acum înainte. Postările existente nu se schimbă.</div>
+    <div class="section">
+      <h3>Produs</h3>
+      <div class="field"><label for="f-title">Denumire</label><input id="f-title" placeholder="ex. Rochie midi din tricot"></div>
+      <div class="field"><label for="f-code">Cod / model</label><input id="f-code" placeholder="ex. 1390"></div>
+      <div class="field"><label for="f-sizes">Mărimi</label><input id="f-sizes" placeholder="ex. 42-44, 46-48"></div>
     </div>
-    <button class="btn" id="save-settings">Salvează setările</button>
-    <div class="panel" id="topics-status"></div>
-  </section>
-</main>
+
+    <div class="section">
+      <h3>Culori</h3>
+      <div class="colors" id="colors"></div>
+      <div class="add-color"><input id="f-color" placeholder="Adaugă o culoare" enterkeyhint="done"><button id="add-color">Adaugă</button></div>
+    </div>
+
+    <div class="section">
+      <h3>Material</h3>
+      <div class="field"><label for="f-material">Material</label><input id="f-material" placeholder="ex. tricot turcesc"></div>
+      <div class="field"><label for="f-composition">Compoziție</label><input id="f-composition" placeholder="ex. 95% bumbac, 5% elastan"></div>
+    </div>
+
+    <div class="section">
+      <h3>Măsurători</h3>
+      <textarea id="f-measurements" placeholder="Câte una pe rând, ex.&#10;Lungime: 110 cm"></textarea>
+    </div>
+
+    <div class="section">
+      <h3>Topic în grup</h3>
+      <select id="f-category"></select>
+      <div class="hint" id="topic-hint"></div>
+    </div>
+
+    <div class="section">
+      <h3>Așa o văd clientele</h3>
+      <div class="bubble"><img id="pv-img" alt="" class="hidden"><div class="txt" id="pv-text"></div></div>
+      <div class="warn hidden" id="pv-warn"></div>
+    </div>
+
+    <div class="actions">
+      <a class="action" id="a-open" target="_blank"><span class="ic">🔗</span><span>Vezi postarea în grup</span></a>
+      <button class="action" id="a-repost"><span class="ic">⬆️</span><span>Ridică sus în topic<small>O publică din nou, ca să apară printre primele</small></span></button>
+      <button class="action danger" id="a-delete"><span class="ic">🗑</span><span>Șterge postarea</span></button>
+    </div>
+  </main>
+  <div class="savebar" id="savebar"><button class="btn" id="save">Salvează modificările</button></div>
+</section>
+
+<!-- ============ SETĂRI ============ -->
+<section id="view-settings" class="hidden">
+  <div class="top"><div class="brand"><h1>Setări</h1></div></div>
+  <main style="padding-top:0">
+    <div class="section">
+      <h3>Calculul prețului</h3>
+      <div class="field"><label for="s-uah">1 grivnă (₴) = câți lei</label><input id="s-uah" type="number" step="0.01" inputmode="decimal"></div>
+      <div class="field"><label for="s-usd">1 dolar ($) = câți lei</label><input id="s-usd" type="number" step="0.5" inputmode="decimal"></div>
+      <div class="field"><label for="s-ship">Transport și cheltuieli (lei)</label><input id="s-ship" type="number" inputmode="numeric"></div>
+      <div class="example" id="example"></div>
+      <button class="btn" id="save-settings" style="margin-top:14px">Salvează setările</button>
+      <div class="hint">Se aplică produselor publicate de acum înainte.</div>
+    </div>
+    <div class="section">
+      <h3>Topicuri</h3>
+      <div id="topics-status"></div>
+    </div>
+    <div class="section">
+      <h3>Cum funcționează</h3>
+      <ul class="help">
+        <li>Puneți pozele și textul producătorului în grupul privat — botul publică singur produsul în topicul potrivit.</li>
+        <li>Aici apăsați pe un produs ca să schimbați prețul, culorile, mărimile sau orice alt detaliu.</li>
+        <li>„Ridică sus” republică produsul, ca să apară printre primele în topic.</li>
+        <li>Postările vechi ale botului se adaugă aici cu /importa (în chatul cu botul).</li>
+      </ul>
+    </div>
+  </main>
+</section>
+
+<nav class="tabbar" id="tabbar">
+  <button id="tab-list" class="on"><span class="i">🛍️</span>Produse</button>
+  <button id="tab-settings"><span class="i">⚙️</span>Setări</button>
+</nav>
 <div class="toast" id="toast"></div>
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
 const $ = (id) => document.getElementById(id);
-const state = { topics: [], posts: [], offset: 0, current: null, photoUrls: {} };
+const PAGE = 50;
+const state = { meta: null, posts: [], offset: 0, filter: "", post: null, colors: [], dirty: false, photos: {} };
 
-function toast(text) {
-  const t = $("toast"); t.textContent = text; t.classList.add("on");
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("on"), 2600);
+if (tg) {
+  tg.ready(); tg.expand();
+  if (tg.colorScheme === "dark") document.documentElement.classList.add("dark");
+  tg.onEvent("themeChanged", () => document.documentElement.classList.toggle("dark", tg.colorScheme === "dark"));
 }
 
+// ---------- utile ----------
+function toast(text, error = false) {
+  const t = $("toast"); t.textContent = text; t.classList.toggle("err", error); t.classList.add("on");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2800);
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(error ? "error" : "success");
+}
+function tap() { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light"); }
+function ask(text) {
+  return new Promise((ok) => (tg && tg.showConfirm ? tg.showConfirm(text, ok) : ok(confirm(text))));
+}
 async function api(path, options = {}) {
-  const res = await fetch(path, {
-    ...options,
-    headers: { "Content-Type": "application/json", "X-Init-Data": tg ? tg.initData : "", ...(options.headers || {}) },
-  });
+  const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", "X-Init-Data": tg ? tg.initData : "" } });
   if (!res.ok) {
-    let msg = "Eroare " + res.status;
+    let msg = "Ceva n-a mers (" + res.status + ")";
     try { msg = (await res.json()).error || msg; } catch (e) {}
     throw new Error(msg);
   }
   return res;
 }
-
-async function photoUrl(id) {
-  if (state.photoUrls[id] !== undefined) return state.photoUrls[id];
-  try {
-    const blob = await (await api(`/api/posts/${id}/photo`)).blob();
-    state.photoUrls[id] = URL.createObjectURL(blob);
-  } catch (e) { state.photoUrls[id] = ""; }
-  return state.photoUrls[id];
+async function photo(id, i = 0) {
+  const key = id + ":" + i;
+  if (!(key in state.photos)) {
+    state.photos[key] = api(`/api/posts/${id}/photo?i=${i}`).then((r) => r.blob()).then(URL.createObjectURL).catch(() => "");
+  }
+  return state.photos[key];
 }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+// ---------- navigare ----------
 function show(view) {
-  $("list").classList.toggle("hidden", view !== "list");
-  $("more").classList.toggle("hidden", view !== "list" || state.posts.length % 50 !== 0 || !state.posts.length);
-  $("filters").classList.toggle("hidden", view !== "list");
-  $("editor").classList.toggle("hidden", view !== "editor");
-  $("settings").classList.toggle("hidden", view !== "settings");
-  $("tab-posts").classList.toggle("on", view !== "settings");
+  for (const v of ["list", "edit", "settings"]) $("view-" + v).classList.toggle("hidden", v !== view);
+  $("tabbar").classList.toggle("hidden", view === "edit");
+  $("tab-list").classList.toggle("on", view !== "settings");
   $("tab-settings").classList.toggle("on", view === "settings");
+  if (view !== "edit") $("savebar").classList.remove("on");
+  if (tg) view === "edit" ? tg.BackButton.show() : tg.BackButton.hide();
   window.scrollTo(0, 0);
-  if (tg) {
-    if (view === "editor") tg.BackButton.show(); else tg.BackButton.hide();
+}
+async function leaveEditor() {
+  if (state.dirty && !(await ask("Aveți modificări nesalvate. Ieșiți fără să salvați?"))) return;
+  state.dirty = false; show("list");
+}
+
+// ---------- lista de produse ----------
+function renderChips() {
+  const chips = $("chips"); chips.innerHTML = "";
+  const counts = state.meta.counts || {};
+  const items = [{ key: "", name: "Toate", n: state.meta.total }]
+    .concat(state.meta.topics.filter((t) => counts[t.key]).map((t) => ({ key: t.key, name: t.name, n: counts[t.key] })));
+  for (const it of items) {
+    const b = el("button", "chip" + (state.filter === it.key ? " on" : ""), it.name);
+    b.appendChild(el("small", "", it.n));
+    b.onclick = () => { tap(); state.filter = it.key; renderChips(); loadPosts(); };
+    chips.appendChild(b);
   }
 }
-
-function card(post) {
-  const el = document.createElement("div");
-  el.className = "card";
-  el.innerHTML = `<img class="thumb" alt=""><div class="info"><div class="title"></div><div class="sub"></div></div><div class="price"></div>`;
-  el.querySelector(".title").textContent = post.title || "(fără titlu)";
-  el.querySelector(".sub").textContent = [post.code && "Cod " + post.code, post.topic].filter(Boolean).join(" · ");
-  el.querySelector(".price").textContent = post.price_lei + " lei";
-  photoUrl(post.id).then((url) => { if (url) el.querySelector("img").src = url; });
-  el.onclick = () => openEditor(post.id);
-  return el;
+function card(p) {
+  const b = el("button", "item");
+  const pic = el("div", "pic"); const img = el("img"); img.alt = ""; img.loading = "lazy";
+  pic.appendChild(img);
+  pic.appendChild(el("div", "pill", p.price_lei + " lei"));
+  if (p.legacy) pic.appendChild(el("div", "tag", "veche"));
+  const meta = el("div", "meta");
+  meta.appendChild(el("div", "name", p.title || "Fără denumire"));
+  meta.appendChild(el("div", "code", [p.code && "Cod " + p.code, p.topic].filter(Boolean).join(" · ")));
+  b.append(pic, meta);
+  if (p.media[0] === "photo") photo(p.id).then((u) => { if (u) img.src = u; });
+  b.onclick = () => { tap(); openEditor(p.id); };
+  return b;
 }
-
 async function loadPosts(append = false) {
-  if (!append) state.offset = 0;
-  const params = new URLSearchParams({ q: $("search").value, category: $("topic-filter").value, offset: state.offset });
+  if (!append) {
+    state.offset = 0;
+    $("grid").innerHTML = "";
+    for (let i = 0; i < 4; i++) $("grid").appendChild(el("div", "skeleton"));
+  }
+  const q = new URLSearchParams({ q: $("search").value.trim(), category: state.filter, offset: state.offset });
   try {
-    const posts = await (await api("/api/posts?" + params)).json();
-    state.posts = append ? state.posts.concat(posts) : posts;
-    const list = $("list");
-    if (!append) list.innerHTML = "";
-    posts.forEach((p) => list.appendChild(card(p)));
-    if (!state.posts.length) list.innerHTML = `<div class="empty">Nicio postare încă.<br>Postările publicate de bot apar aici.</div>`;
-    show("list");
+    const posts = await (await api("/api/posts?" + q)).json();
+    if (!append) { $("grid").innerHTML = ""; state.posts = []; }
+    state.posts = state.posts.concat(posts);
+    posts.forEach((p) => $("grid").appendChild(card(p)));
+    $("more").classList.toggle("hidden", posts.length < PAGE);
+    if (!state.posts.length) {
+      const e = el("div", "empty"); e.style.gridColumn = "1 / -1";
+      e.appendChild(el("b", "", $("search").value ? "Nimic găsit" : "Încă nu sunt produse"));
+      e.append($("search").value ? "Încercați alt cod sau alt cuvânt." : "Produsele publicate de bot apar aici automat.");
+      $("grid").appendChild(e);
+    }
   } catch (e) {
-    $("list").innerHTML = `<div class="empty"></div>`;
-    $("list").firstChild.textContent = e.message;
+    $("grid").innerHTML = ""; const m = el("div", "empty"); m.style.gridColumn = "1 / -1";
+    m.appendChild(el("b", "", "Nu se pot încărca produsele")); m.append(e.message); $("grid").appendChild(m);
   }
 }
 
+// ---------- editare ----------
+function formData() {
+  return {
+    title: $("f-title").value, code: $("f-code").value, sizes: $("f-sizes").value,
+    material: $("f-material").value, composition: $("f-composition").value,
+    colors: state.colors, measurements: $("f-measurements").value.split("\n"),
+    price_lei: parseInt($("f-price").value, 10) || 0, category: $("f-category").value,
+  };
+}
+function markDirty() {
+  state.dirty = true; $("savebar").classList.add("on");
+  clearTimeout(markDirty.t); markDirty.t = setTimeout(preview, 400);
+}
+function renderColors() {
+  const box = $("colors"); box.innerHTML = "";
+  if (!state.colors.length) box.appendChild(el("span", "hint", "Nicio culoare"));
+  state.colors.forEach((c, i) => {
+    const chip = el("span", "color", c); const x = el("button", "", "×"); x.setAttribute("aria-label", "Șterge " + c);
+    x.onclick = () => { tap(); state.colors.splice(i, 1); renderColors(); markDirty(); };
+    chip.appendChild(x); box.appendChild(chip);
+  });
+}
+function addColor() {
+  const v = $("f-color").value.trim();
+  if (!v) return;
+  v.split(",").map((c) => c.trim()).filter(Boolean).forEach((c) => state.colors.push(c));
+  $("f-color").value = ""; renderColors(); markDirty(); tap();
+}
+function renderPhotos(post) {
+  const box = $("photos"); box.innerHTML = "";
+  post.media.forEach((kind, i) => {
+    const f = el("div", "photo");
+    if (kind === "photo") { const img = el("img"); img.alt = ""; f.appendChild(img); photo(post.id, i).then((u) => { if (u) img.src = u; }); }
+    else f.appendChild(el("div", "video", "🎬"));
+    f.appendChild(el("div", "num", `${i + 1} / ${post.media.length}`));
+    if (!post.legacy && post.media.length > 1) {
+      const x = el("button", "x", "×"); x.setAttribute("aria-label", "Scoate poza");
+      x.onclick = () => removePhoto(i);
+      f.appendChild(x);
+    }
+    box.appendChild(f);
+  });
+}
+function renderPreview(html) {
+  // textul vine de la server: doar <b> și caractere escapate; îl afișăm fără HTML executabil
+  const box = $("pv-text"); box.innerHTML = "";
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.body.childNodes.forEach((n) => box.appendChild(n.nodeName === "B" ? el("b", "", n.textContent) : document.createTextNode(n.textContent)));
+}
+async function preview() {
+  if (!state.post) return;
+  try {
+    const r = await (await api(`/api/posts/${state.post.id}/preview`, { method: "POST", body: JSON.stringify(formData()) })).json();
+    renderPreview(r.text);
+    const tooLong = r.length > r.limit;
+    $("pv-warn").classList.toggle("hidden", !tooLong);
+    $("pv-warn").textContent = tooLong ? `Textul e prea lung pentru Telegram (${r.length} din ${r.limit} caractere). Scurtați măsurătorile.` : "";
+  } catch (e) {
+    $("pv-warn").classList.remove("hidden"); $("pv-warn").textContent = e.message;
+  }
+}
+function fillEditor(post) {
+  state.post = post; state.dirty = false; $("savebar").classList.remove("on");
+  const p = post.product;
+  $("f-price").value = post.price_lei;
+  $("f-title").value = p.title || ""; $("f-code").value = p.code || ""; $("f-sizes").value = p.sizes || "";
+  $("f-material").value = p.material || ""; $("f-composition").value = p.composition || "";
+  $("f-measurements").value = (p.measurements || []).join("\n");
+  state.colors = [...(p.colors || [])]; renderColors();
+  $("f-category").value = post.category;
+  $("calc").textContent = post.calc ? "Calculat automat: " + post.calc : "";
+  $("legacy-note").classList.toggle("hidden", !post.legacy);
+  $("a-open").href = post.link;
+  $("a-repost").classList.toggle("hidden", !!post.legacy);
+  $("a-delete").classList.toggle("hidden", !!post.legacy);
+  updateTopicHint();
+  renderPhotos(post);
+  $("pv-img").classList.add("hidden");
+  if (post.media[0] === "photo") photo(post.id).then((u) => { if (u) { $("pv-img").src = u; $("pv-img").classList.remove("hidden"); } });
+  renderPreview("");
+  preview();
+}
+function updateTopicHint() {
+  const key = $("f-category").value;
+  const t = state.meta.topics.find((x) => x.key === key);
+  let text = "";
+  if (state.post && key !== state.post.category) text = state.post.legacy ? "Se schimbă doar eticheta (postarea veche rămâne pe loc)." : "La salvare, postarea se mută în acest topic.";
+  if (t && !t.learned) text += (text ? " " : "") + "Acest topic nu e învățat încă (scrieți /id în el), postarea ar ajunge în General.";
+  $("topic-hint").textContent = text;
+}
 async function openEditor(id) {
   try {
     const post = await (await api(`/api/posts/${id}`)).json();
-    state.current = post;
-    const p = post.product;
-    $("e-title").value = p.title || "";
-    $("e-code").value = p.code || "";
-    $("e-price").value = post.price_lei;
-    $("e-sizes").value = p.sizes || "";
-    $("e-material").value = p.material || "";
-    $("e-composition").value = p.composition || "";
-    $("e-colors").value = (p.colors || []).join(", ");
-    $("e-measurements").value = (p.measurements || []).join("\n");
-    $("e-category").value = post.category;
-    $("e-calc").textContent = post.calc ? "Calcul inițial: " + post.calc : "";
-    $("open-post").href = post.link;
-    $("e-legacy").classList.toggle("hidden", !post.legacy);
-    $("delete").classList.toggle("hidden", !!post.legacy);
-    $("e-photo").removeAttribute("src");
-    photoUrl(id).then((url) => { if (url) $("e-photo").src = url; });
-    show("editor");
-  } catch (e) { toast(e.message); }
+    show("edit"); fillEditor(post);
+  } catch (e) { toast(e.message, true); }
 }
-
 async function save() {
-  const post = state.current;
-  const body = {
-    title: $("e-title").value, code: $("e-code").value, price_lei: parseInt($("e-price").value, 10),
-    sizes: $("e-sizes").value, material: $("e-material").value, composition: $("e-composition").value,
-    colors: $("e-colors").value.split(","), measurements: $("e-measurements").value.split("\n"),
-    category: $("e-category").value,
-  };
-  const moving = body.category !== post.category && !post.legacy;
-  $("save").disabled = true;
+  const data = formData();
+  if (!data.title.trim()) return toast("Scrieți denumirea produsului", true);
+  if (data.price_lei <= 0) return toast("Scrieți prețul", true);
+  const moving = data.category !== state.post.category && !state.post.legacy;
+  $("save").disabled = true; $("save").textContent = moving ? "Se mută postarea…" : "Se salvează…";
   try {
-    await api(`/api/posts/${post.id}`, { method: "PUT", body: JSON.stringify(body) });
-    if (tg) tg.HapticFeedback.notificationOccurred("success");
-    toast(moving ? "Postarea a fost mutată în topicul nou ✅" : "Salvat ✅");
-    await loadPosts();
-  } catch (e) { toast(e.message); }
-  finally { $("save").disabled = false; }
+    await api(`/api/posts/${state.post.id}`, { method: "PUT", body: JSON.stringify(data) });
+    state.dirty = false;
+    toast(moving ? "Gata! Postarea e în topicul nou ✓" : "Salvat! Postarea din grup e actualizată ✓");
+    const fresh = await (await api(`/api/posts/${state.post.id}`)).json();
+    fillEditor(fresh); refreshMeta(); loadPosts();
+  } catch (e) { toast(e.message, true); }
+  finally { $("save").disabled = false; $("save").textContent = "Salvează modificările"; }
 }
-
-function confirmAsk(text) {
-  return new Promise((resolve) => tg && tg.showConfirm ? tg.showConfirm(text, resolve) : resolve(confirm(text)));
+async function removePhoto(i) {
+  if (!(await ask("Scoateți această poză din postare?"))) return;
+  try {
+    await api(`/api/posts/${state.post.id}/photos/${i}`, { method: "DELETE" });
+    Object.keys(state.photos).filter((k) => k.startsWith(state.post.id + ":")).forEach((k) => delete state.photos[k]);
+    const fresh = await (await api(`/api/posts/${state.post.id}`)).json();
+    state.post.media = fresh.media; renderPhotos(state.post);
+    toast("Poza a fost scoasă ✓");
+    loadPosts();
+  } catch (e) { toast(e.message, true); }
 }
-
+async function repost() {
+  if (state.dirty) return toast("Salvați întâi modificările", true);
+  if (!(await ask("Republicăm produsul ca să apară sus în topic? Postarea veche se șterge."))) return;
+  $("a-repost").disabled = true;
+  try {
+    await api(`/api/posts/${state.post.id}/repost`, { method: "POST" });
+    toast("Gata! Produsul e acum sus în topic ✓");
+    fillEditor(await (await api(`/api/posts/${state.post.id}`)).json()); loadPosts();
+  } catch (e) { toast(e.message, true); }
+  finally { $("a-repost").disabled = false; }
+}
 async function remove() {
-  if (!(await confirmAsk("Ștergeți postarea din grup? Nu se poate anula."))) return;
+  if (!(await ask("Ștergeți produsul din grup? Nu se poate anula."))) return;
   try {
-    await api(`/api/posts/${state.current.id}`, { method: "DELETE" });
-    toast("Postarea a fost ștearsă");
-    await loadPosts();
-  } catch (e) { toast(e.message); }
+    await api(`/api/posts/${state.post.id}`, { method: "DELETE" });
+    state.dirty = false; toast("Produsul a fost șters"); show("list"); refreshMeta(); loadPosts();
+  } catch (e) { toast(e.message, true); }
 }
 
-function fillSettings(meta) {
-  $("s-uah").value = meta.settings.uah_to_lei;
-  $("s-usd").value = meta.settings.usd_to_lei;
-  $("s-ship").value = meta.settings.shipping_lei;
-  const missing = meta.topics.filter((t) => !t.learned).map((t) => t.name);
-  $("topics-status").innerHTML = "";
-  const title = document.createElement("div");
-  title.className = "title";
-  title.textContent = missing.length ? "Topicuri neînvățate (scrieți /id în ele):" : "Toate topicurile sunt învățate ✅";
-  $("topics-status").appendChild(title);
-  if (missing.length) {
-    const sub = document.createElement("div");
-    sub.className = "note"; sub.textContent = missing.join(", ");
-    $("topics-status").appendChild(sub);
-  }
+// ---------- setări ----------
+function renderExample() {
+  const uah = parseFloat($("s-uah").value) || 0, usd = parseFloat($("s-usd").value) || 0, ship = parseFloat($("s-ship").value) || 0;
+  const a = Math.round(700 * uah + ship), b = Math.round(25 * usd + ship);
+  const box = $("example"); box.innerHTML = "";
+  box.append("Exemplu pentru o rochie:", el("br"),
+    `700 ₴ × ${uah} + ${ship} = `, el("b", "", a + " lei"), " + profit", el("br"),
+    `25 $ × ${usd} + ${ship} = `, el("b", "", b + " lei"), " + profit");
 }
-
+function renderTopics() {
+  const box = $("topics-status"); box.innerHTML = "";
+  const missing = state.meta.topics.filter((t) => !t.learned);
+  if (!missing.length) { box.appendChild(el("div", "", "Toate topicurile sunt pregătite ✓")); return; }
+  box.appendChild(el("div", "hint", "Scrieți /id în aceste topicuri, ca botul să publice acolo:"));
+  const list = el("div", "topics-list"); missing.forEach((t) => list.appendChild(el("span", "", t.name))); box.appendChild(list);
+}
+function fillSettings() {
+  const s = state.meta.settings;
+  $("s-uah").value = s.uah_to_lei; $("s-usd").value = s.usd_to_lei; $("s-ship").value = s.shipping_lei;
+  renderExample(); renderTopics();
+}
 async function saveSettings() {
   const body = { uah_to_lei: $("s-uah").value, usd_to_lei: $("s-usd").value, shipping_lei: $("s-ship").value };
   try {
-    fillSettings(await (await api("/api/settings", { method: "PUT", body: JSON.stringify(body) })).json());
-    toast("Setări salvate ✅");
-  } catch (e) { toast(e.message); }
+    state.meta = await (await api("/api/settings", { method: "PUT", body: JSON.stringify(body) })).json();
+    fillSettings(); toast("Setările au fost salvate ✓");
+  } catch (e) { toast(e.message, true); }
 }
 
+// ---------- pornire ----------
+async function refreshMeta() {
+  state.meta = await (await api("/api/meta")).json();
+  $("count").textContent = state.meta.total + (state.meta.total === 1 ? " produs" : " produse");
+  renderChips();
+}
 async function init() {
   if (!tg || !tg.initData) {
-    $("list").innerHTML = `<div class="empty">Deschideți această pagină din Telegram,<br>din chatul cu botul LC boutique.</div>`;
-    $("filters").classList.add("hidden");
-    return;
+    const e = el("div", "empty"); e.style.gridColumn = "1 / -1";
+    e.appendChild(el("b", "", "Deschideți din Telegram")); e.append("Această pagină funcționează din chatul cu botul LC boutique, butonul „📝 Editare”.");
+    $("grid").appendChild(e); $("chips").classList.add("hidden"); return;
   }
   try {
-    const meta = await (await api("/api/meta")).json();
-    state.topics = meta.topics;
-    for (const t of meta.topics) {
-      $("topic-filter").add(new Option(t.name, t.key));
-      $("e-category").add(new Option(t.name, t.key));
-    }
-    fillSettings(meta);
+    await refreshMeta();
   } catch (e) {
-    $("list").innerHTML = `<div class="empty"></div>`; $("list").firstChild.textContent = e.message;
-    return;
+    const m = el("div", "empty"); m.style.gridColumn = "1 / -1";
+    m.appendChild(el("b", "", "Fără acces")); m.append(e.message); $("grid").appendChild(m); return;
   }
-  await loadPosts();
+  for (const t of state.meta.topics) $("f-category").add(new Option(t.name, t.key));
+  fillSettings();
+  loadPosts();
 }
 
 let searchTimer;
 $("search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadPosts(), 300); };
-$("topic-filter").onchange = () => loadPosts();
-$("more").onclick = () => { state.offset += 50; loadPosts(true); };
-$("back").onclick = () => show("list");
+$("more").onclick = () => { state.offset += PAGE; loadPosts(true); };
+$("back").onclick = leaveEditor;
+if (tg) tg.BackButton.onClick(leaveEditor);
+$("tab-list").onclick = () => { tap(); show("list"); };
+$("tab-settings").onclick = () => { tap(); show("settings"); };
+for (const id of ["f-title", "f-code", "f-sizes", "f-material", "f-composition", "f-measurements", "f-price"]) $(id).oninput = markDirty;
+$("f-category").onchange = () => { updateTopicHint(); markDirty(); };
+document.querySelectorAll(".step").forEach((b) => b.onclick = () => {
+  tap(); $("f-price").value = Math.max(0, (parseInt($("f-price").value, 10) || 0) + parseInt(b.dataset.step, 10)); markDirty();
+});
+$("add-color").onclick = addColor;
+$("f-color").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addColor(); } };
 $("save").onclick = save;
-$("delete").onclick = remove;
+$("a-repost").onclick = repost;
+$("a-delete").onclick = remove;
+for (const id of ["s-uah", "s-usd", "s-ship"]) $(id).oninput = renderExample;
 $("save-settings").onclick = saveSettings;
-$("tab-posts").onclick = () => show("list");
-$("tab-settings").onclick = () => show("settings");
-if (tg) tg.BackButton.onClick(() => show("list"));
 init();
 </script>
 </body>

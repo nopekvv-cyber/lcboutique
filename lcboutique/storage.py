@@ -119,6 +119,12 @@ class Storage:
         args += [limit, offset]
         return [self._from_row(r) for r in self.db.execute(sql, args)]
 
+    def category_counts(self) -> dict[str, int]:
+        return {r[0]: r[1] for r in self.db.execute("SELECT category, COUNT(*) FROM posts GROUP BY category")}
+
+    def count(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM posts").fetchone()[0]
+
     # ---------- setări ----------
 
     def get_settings(self) -> dict[str, str]:

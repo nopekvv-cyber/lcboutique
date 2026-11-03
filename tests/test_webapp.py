@@ -110,3 +110,62 @@ def test_index_page_is_public():
     bot = make_bot()
     status, html = asyncio.run(call(bot, "GET", "/", user=None))
     assert status == 200 and "telegram-web-app.js" in html
+
+
+class AlbumTelegram(FakeTelegram):
+    def __init__(self):
+        super().__init__()
+        self.deleted, self.sent = [], []
+
+    async def delete_messages(self, chat, ids):
+        self.deleted += list(ids)
+
+    async def send_media_group(self, chat, items, **kw):
+        self.sent.append((len(items), kw.get("message_thread_id")))
+        return [SimpleNamespace(message_id=900 + i, media_group_id="new") for i in range(len(items))]
+
+
+def album_bot():
+    bot = make_bot()
+    bot.app = SimpleNamespace(bot=AlbumTelegram())
+    post = bot.storage.get_post(1)
+    post.media = [{"kind": "photo", "file_id": f"f{i}", "preview_id": ""} for i in range(3)]
+    post.message_ids = [553, 554, 555]  # textul e sub prima poză din album (555 în test e „ultimul album")
+    post.text_message_id = 553
+    bot.storage.update_post(post)
+    return bot
+
+
+def test_preview_shows_unsaved_changes():
+    bot = make_bot()
+    status, result = asyncio.run(call(bot, "POST", "/api/posts/1/preview", body={"price_lei": 720, "colors": ["roz"]}))
+    assert status == 200 and "💰 Preț: 720 lei" in result["text"] and "Culori: roz" in result["text"]
+    assert result["length"] < result["limit"] and bot.app.bot.edits == []  # nimic salvat
+
+
+def test_remove_photo_moves_caption_to_next_photo():
+    bot = album_bot()
+    status, summary = asyncio.run(call(bot, "DELETE", "/api/posts/1/photos/0"))
+    assert status == 200 and summary["media"] == ["photo", "photo"]
+    post = bot.storage.get_post(1)
+    assert bot.app.bot.deleted == [553] and post.text_message_id == 554 and post.message_ids == [554, 555]
+    assert "Rochie midi" in bot.app.bot.edits[-1]  # textul a fost pus pe poza următoare
+
+
+def test_cannot_remove_last_photo():
+    bot = make_bot()
+    status, result = asyncio.run(call(bot, "DELETE", "/api/posts/1/photos/0"))
+    assert status == 400 and "cel puțin o poză" in result["error"]
+
+
+def test_repost_brings_post_to_top():
+    bot = album_bot()
+    status, summary = asyncio.run(call(bot, "POST", "/api/posts/1/repost"))
+    assert status == 200 and bot.app.bot.sent == [(3, None)] and bot.app.bot.deleted == [553, 554, 555]
+    assert bot.storage.get_post(1).text_message_id == 900
+
+
+def test_meta_has_counts_per_topic():
+    bot = make_bot()
+    status, meta = asyncio.run(call(bot, "GET", "/api/meta"))
+    assert meta["total"] == 1 and meta["counts"] == {"rochite": 1}

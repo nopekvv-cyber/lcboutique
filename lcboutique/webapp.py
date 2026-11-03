@@ -18,7 +18,8 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
-from .models import TOPICS, Category
+from .formatter import CAPTION_LIMIT, format_post, visible_length
+from .models import TOPICS, Category, Product
 
 if TYPE_CHECKING:
     from .bot import LCBoutiqueBot
@@ -66,6 +67,9 @@ class WebApp:
                 web.put("/api/posts/{id}", self.update_post),
                 web.delete("/api/posts/{id}", self.delete_post),
                 web.get("/api/posts/{id}/photo", self.photo),
+                web.post("/api/posts/{id}/preview", self.preview),
+                web.post("/api/posts/{id}/repost", self.repost),
+                web.delete("/api/posts/{id}/photos/{index}", self.remove_photo),
                 web.put("/api/settings", self.update_settings),
             ]
         )
@@ -95,6 +99,8 @@ class WebApp:
         pricing = self.bot.pricing
         return web.json_response(
             {
+                "total": self.bot.storage.count(),
+                "counts": self.bot.storage.category_counts(),
                 "topics": [
                     {"key": k, "name": n, "learned": self.bot.topics.thread_for(k) is not None}
                     for k, n in TOPICS.items()
@@ -118,28 +124,58 @@ class WebApp:
         post = self._post_or_404(request)
         return web.json_response({**self._summary(post), "product": post.product, "calc": post.calc})
 
+    def _changes(self, post, body: dict) -> tuple[dict, int, str]:
+        """Datele noi ale postării, din formularul mini-aplicației (validate)."""
+        product = dict(post.product)
+        for key in TEXT_FIELDS:
+            if key in body:
+                product[key] = str(body[key]).strip()
+        for key in LIST_FIELDS:
+            if key in body:
+                product[key] = [str(x).strip() for x in body[key] if str(x).strip()]
+        price = int(body.get("price_lei", post.price_lei))
+        category = body.get("category") or post.category
+        if not product.get("title"):
+            raise ValueError("Scrieți denumirea produsului.")
+        if price <= 0:
+            raise ValueError("Prețul trebuie să fie mai mare decât 0.")
+        if category not in TOPICS and category != post.category:
+            raise ValueError("Alegeți un topic.")
+        if category in get_args(Category):
+            product["category"] = category
+        return product, price, category
+
     async def update_post(self, request: web.Request) -> web.Response:
         post = self._post_or_404(request)
         try:
-            body = await request.json()
-            product = dict(post.product)
-            for key in TEXT_FIELDS:
-                if key in body:
-                    product[key] = str(body[key]).strip()
-            for key in LIST_FIELDS:
-                if key in body:
-                    product[key] = [str(x).strip() for x in body[key] if str(x).strip()]
-            price = int(body.get("price_lei", post.price_lei))
-            category = body.get("category") or post.category
-            if (category not in TOPICS and category != post.category) or price <= 0 or not product.get("title"):
-                raise ValueError("Verificați titlul, prețul și topicul.")
-            if category in get_args(Category):
-                product["category"] = category
+            product, price, category = self._changes(post, await request.json())
             post = await self.bot.edit_post(post, product, price, category)
         except (ValueError, TypeError) as exc:
             return web.json_response({"error": str(exc)}, status=400)
         except Exception as exc:  # erori Telegram
             log.exception("Editarea postării %s a eșuat", post.id)
+            return web.json_response({"error": f"Telegram: {exc}"}, status=502)
+        return web.json_response(self._summary(post))
+
+    async def preview(self, request: web.Request) -> web.Response:
+        """Textul postării așa cum va arăta în grup, pentru datele din formular (fără să salveze)."""
+        post = self._post_or_404(request)
+        try:
+            product, price, _ = self._changes(post, await request.json())
+            text = format_post(Product(**product), price)
+        except (ValueError, TypeError) as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response({"text": text, "length": visible_length(text), "limit": CAPTION_LIMIT})
+
+    async def repost(self, request: web.Request) -> web.Response:
+        """Ridică postarea sus în topic: o publică din nou și o șterge pe cea veche."""
+        post = self._post_or_404(request)
+        try:
+            post = await self.bot.edit_post(post, post.product, post.price_lei, post.category, repost=True)
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        except Exception as exc:
+            log.exception("Republicarea postării %s a eșuat", post.id)
             return web.json_response({"error": f"Telegram: {exc}"}, status=502)
         return web.json_response(self._summary(post))
 
@@ -151,12 +187,26 @@ class WebApp:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"ok": True})
 
+    async def remove_photo(self, request: web.Request) -> web.Response:
+        post = self._post_or_404(request)
+        try:
+            post = await self.bot.remove_photo(post, int(request.match_info["index"]))
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        except Exception as exc:
+            log.exception("Ștergerea pozei a eșuat")
+            return web.json_response({"error": f"Telegram: {exc}"}, status=502)
+        return web.json_response(self._summary(post))
+
     async def photo(self, request: web.Request) -> web.Response:
         post = self._post_or_404(request)
-        photos = [m for m in post.media if m.get("kind") == "photo"]
-        if not photos:
+        try:
+            item = post.media[int(request.query.get("i", 0))]
+        except (ValueError, IndexError):
             raise web.HTTPNotFound()
-        file_id = photos[0].get("preview_id") or photos[0]["file_id"]
+        if item.get("kind") != "photo":
+            raise web.HTTPNotFound()
+        file_id = item.get("preview_id") or item["file_id"]
         data = self._photos.get(file_id)
         if data is None:
             data = await self.bot._download(file_id)
@@ -199,7 +249,7 @@ class WebApp:
             "category": post.category,
             "topic": TOPICS.get(post.category, post.category),
             "created_at": post.created_at,
-            "photos": sum(1 for m in post.media if m.get("kind") == "photo"),
+            "media": [m.get("kind", "photo") for m in post.media],
             "link": self.bot._post_link(post.text_message_id),
             "legacy": bool(post.extra.get("legacy")),
         }
