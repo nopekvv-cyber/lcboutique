@@ -71,6 +71,7 @@ class WebApp:
                 web.post("/api/posts/{id}/repost", self.repost),
                 web.delete("/api/posts/{id}/photos/{index}", self.remove_photo),
                 web.put("/api/settings", self.update_settings),
+                web.post("/api/refresh-all", self.refresh_all),
             ]
         )
 
@@ -214,6 +215,13 @@ class WebApp:
             while len(self._photos) > 300:
                 self._photos.popitem(last=False)
         return web.Response(body=data, content_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+    async def refresh_all(self, request: web.Request) -> web.Response:
+        """Rescrie toate postările în formatul de acum (în fundal); raportul vine în chatul privat."""
+        user = check_init_data(request.headers.get("X-Init-Data", ""), self.bot.cfg.telegram_token) or {}
+        running = self.bot.refresh_running
+        total = self.bot.start_refresh(int(user.get("id") or self.bot.cfg.report_chat_id))
+        return web.json_response({"total": total, "already_running": running})
 
     async def update_settings(self, request: web.Request) -> web.Response:
         try:

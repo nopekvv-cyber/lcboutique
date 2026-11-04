@@ -1,7 +1,7 @@
 import pytest
 
 from lcboutique.config import PricingConfig
-from lcboutique.formatter import ORDER_SECTION, fits_caption, format_post, sanitize
+from lcboutique.formatter import fits_caption, format_post, order_section, sanitize, set_instagram_url
 from lcboutique.models import Analysis, Product, SupplierPrice
 from lcboutique.pipeline import Media, build_posts
 from lcboutique.pricing import PricingError, calculate_price, round_nice
@@ -103,7 +103,7 @@ def test_post_format_order_and_order_section():
     assert body.index("Culori:") < body.index("💰 Preț: 650 lei")
     assert "O rochie comodă" not in text  # fără descriere
     assert text.count("\n") <= 9  # postare compactă
-    assert text.endswith(ORDER_SECTION)
+    assert text.endswith(order_section())
     assert "грн" not in text and "700" not in text
     assert fits_caption(text)
 
@@ -181,3 +181,16 @@ def test_api_key_is_cleaned():
     assert clean_api_key(' "sk-ant-abc123"\n') == "sk-ant-abc123"
     assert clean_api_key("'sk-ant-x' ") == "sk-ant-x"
     assert clean_api_key("  ") is None and clean_api_key(None) is None
+
+
+def test_order_line_is_instagram_link():
+    set_instagram_url("https://www.instagram.com/_lcboutique?exln=abc&utm_source=qr")
+    try:
+        line = format_post(product(), 650).splitlines()[-1]
+        assert line == (
+            '📩 Comandă aici ➡️ <a href="https://www.instagram.com/_lcboutique?exln=abc&amp;utm_source=qr">'
+            "instagram.com/_lcboutique</a>"
+        )
+    finally:
+        set_instagram_url("")
+    assert 'href="https://www.instagram.com/_lcboutique"' in format_post(product(), 650)

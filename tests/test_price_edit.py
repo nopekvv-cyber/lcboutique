@@ -155,3 +155,32 @@ def test_settings_override_pricing():
 def test_post_link_format():
     bot, _ = make()
     assert bot._post_link(555) == "https://t.me/c/2000/555"
+
+
+def test_refresh_all_rewrites_every_post(monkeypatch):
+    monkeypatch.setattr("lcboutique.bot.asyncio.sleep", _no_sleep)
+    bot, tg = make()
+    stored(bot)
+    stored(bot, text_message_id=777, message_ids=[777])
+    sent = []
+
+    async def send_message(chat, text, **kw):
+        sent.append(text)
+
+    tg.send_message = send_message
+
+    async def run():
+        assert bot.start_refresh(SOURCE) == 2
+        await bot._refresh_task
+
+    asyncio.run(run())
+    assert {e[1] for e in tg.edits} == {555, 777}
+    assert all("Comandă aici ➡️" in e[2] for e in tg.edits)
+    assert sent == ["✅ Am actualizat 2 postări în formatul nou."]
+
+
+_real_sleep = asyncio.sleep
+
+
+async def _no_sleep(seconds):
+    await _real_sleep(0)

@@ -80,6 +80,8 @@ class Config:
     # Legăturile categorie=topic salvate permanent (generate de comanda /topics)
     topics: str = ""
     # Mini-aplicația: portul serverului web și adresa publică https (Railway → Generate Domain)
+    # Linkul de comandă pus la finalul fiecărei postări
+    instagram_url: str = "https://www.instagram.com/_lcboutique"
     webapp_port: int = 8080
     public_url: str = ""
     pricing: PricingConfig = field(default_factory=PricingConfig)
@@ -111,6 +113,7 @@ class Config:
             confirm_in_source=_env_bool("CONFIRM_IN_SOURCE", True),
             data_dir=os.environ.get("DATA_DIR") or "data",
             topics=os.environ.get("TOPICS", ""),
+            instagram_url=os.environ.get("INSTAGRAM_URL") or "https://www.instagram.com/_lcboutique",
             webapp_port=_env_int("PORT", 8080),
             public_url=_public_url(),
             pricing=PricingConfig(

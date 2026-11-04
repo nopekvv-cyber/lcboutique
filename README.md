@@ -24,7 +24,7 @@ Material: tricot turcesc
 Culori: marsala, negru, roșu, roz
 💰 Preț: 980 lei
 
-📩 Comandă pe Instagram: poza, codul, mărimea, culoarea și nr. de telefon
+📩 Comandă aici ➡️ instagram.com/_lcboutique
 ```
 
 ## Mini-aplicația de editare

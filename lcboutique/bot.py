@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from telegram import (
+    LinkPreviewOptions,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     InputMediaPhoto,
@@ -25,7 +26,7 @@ from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
 from .analyzer import AnalysisError, Analyzer
 from .config import Config, PricingConfig
-from .formatter import fits_caption, format_post, set_price
+from .formatter import fits_caption, format_post, set_instagram_url, set_price
 from .models import TOPICS, Product
 from .pipeline import Media, ReadyPost, build_posts
 from .storage import Post as StoredPost
@@ -36,6 +37,7 @@ from .topics import TopicStore, decode, encode, match_topic
 log = logging.getLogger(__name__)
 
 MAX_ALBUM = 10  # limita Telegram pentru un album
+NO_PREVIEW = LinkPreviewOptions(is_disabled=True)  # fără previzualizarea linkului Instagram sub text
 _POST_LINK = re.compile(r"t\.me/(?:c/\d+|\w+)/(\d+)")
 _PRICE_CMD = re.compile(r"^/pre[tț](?:@\w+)?\s+(\d[\d ]*)\s*(?:lei)?\s*$", re.I)
 PAUSE_BETWEEN_POSTS = 3.0  # evită limitele de trimitere ale Telegram
@@ -116,6 +118,7 @@ class LCBoutiqueBot:
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
         self.analyzer = Analyzer(cfg.anthropic_model, cfg.anthropic_effort)
+        set_instagram_url(cfg.instagram_url)
         self.topics = TopicStore(Path(cfg.data_dir) / "topics.json", cfg.topics)
         self.storage = Storage(Path(cfg.data_dir) / "lcboutique.db")
         self.app = Application.builder().token(cfg.telegram_token).post_init(self._on_startup).post_shutdown(self._on_shutdown).build()
@@ -144,6 +147,10 @@ class LCBoutiqueBot:
         # /test: verificarea botului, cu raport în română
         self.app.add_handler(
             MessageHandler(filters.Regex(r"^/(test|verificare)(@\w+)?\s*$") & ~filters.UpdateType.EDITED, self.on_test)
+        )
+        # /actualizeaza (chatul privat): rescrie toate postările în formatul de acum
+        self.app.add_handler(
+            MessageHandler(filters.Regex(r"^/actualizeaza(@\w+)?\s*$") & ~filters.UpdateType.EDITED, self.on_refresh)
         )
         # /pret 750 ca răspuns la o postare (sau la confirmarea ✅): schimbă prețul postării
         self.app.add_handler(
@@ -310,6 +317,64 @@ class LCBoutiqueBot:
             await self.app.bot.send_message(chat_id or self.cfg.report_chat_id, text)
         except TelegramError:
             log.exception("Nu am putut trimite raportul de verificare")
+
+    # ---------- actualizarea tuturor postărilor ----------
+
+    @property
+    def refresh_running(self) -> bool:
+        task = getattr(self, "_refresh_task", None)
+        return task is not None and not task.done()
+
+    def start_refresh(self, report_chat_id: int) -> int:
+        """Pornește în fundal rescrierea tuturor postărilor din aplicație. Întoarce câte sunt."""
+        total = self.storage.count()
+        if not self.refresh_running and total:
+            self._refresh_task = asyncio.create_task(self._refresh_all(report_chat_id))
+        return total
+
+    async def _refresh_all(self, report_chat_id: int) -> None:
+        done = failed = 0
+        offset = 0
+        while posts := self.storage.list_posts(limit=100, offset=offset):
+            offset += len(posts)
+            for post in posts:
+                try:
+                    await self._edit_text(post, format_post(Product(**post.product), post.price_lei))
+                    done += 1
+                except RetryAfter as exc:
+                    delay = exc.retry_after.total_seconds() if hasattr(exc.retry_after, "total_seconds") else exc.retry_after
+                    await asyncio.sleep(float(delay) + 1)
+                    failed += 1
+                except (TelegramError, ValueError):
+                    log.exception("Actualizarea postării %s a eșuat", post.id)
+                    failed += 1
+                await asyncio.sleep(1.1)  # Telegram permite ~1 editare pe secundă
+        text = f"✅ Am actualizat {done} postări în formatul nou."
+        if failed:
+            text += f" {failed} nu s-au putut actualiza (probabil au fost șterse din grup)."
+        try:
+            await self.app.bot.send_message(report_chat_id, text)
+        except TelegramError:
+            log.exception("Nu am putut trimite raportul actualizării")
+
+    async def on_refresh(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        msg = update.effective_message
+        chat = update.effective_chat
+        if msg is None or chat is None:
+            return
+        allowed = chat.id in (self.cfg.source_chat_id, self.cfg.report_chat_id) or (
+            chat.type == "private" and msg.from_user and await self.user_can_edit(msg.from_user.id)
+        )
+        if not allowed:
+            return
+        if self.refresh_running:
+            await msg.reply_text("Actualizarea rulează deja. Vă scriu când e gata.")
+            return
+        total = self.start_refresh(chat.id)
+        await msg.reply_text(
+            f"⏳ Actualizez {total} postări (cam {max(1, round(total * 1.2 / 60))} min). Vă scriu când e gata."
+            if total else "Nu sunt postări în aplicație. Aduceți-le întâi cu /importa."
+        )
 
     async def on_test(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         msg = update.effective_message
@@ -561,7 +626,7 @@ class LCBoutiqueBot:
         thread_id = self.topics.thread_for(category)
         topic = {"message_thread_id": thread_id}
         if not media:
-            msg = await _retry(lambda: bot.send_message(chat, text, parse_mode=ParseMode.HTML, **topic))
+            msg = await _retry(lambda: bot.send_message(chat, text, parse_mode=ParseMode.HTML, link_preview_options=NO_PREVIEW, **topic))
             return Sent(msg.message_id, False, [msg.message_id], [], thread_id)
 
         caption_on_media = fits_caption(text)
@@ -586,7 +651,7 @@ class LCBoutiqueBot:
             result.media_group_ids += [m.media_group_id for m in sent[:1] if getattr(m, "media_group_id", None)]
             result.text_message_id = sent[0].message_id
         if not caption_on_media:
-            msg = await _retry(lambda: bot.send_message(chat, text, parse_mode=ParseMode.HTML, **topic))
+            msg = await _retry(lambda: bot.send_message(chat, text, parse_mode=ParseMode.HTML, link_preview_options=NO_PREVIEW, **topic))
             result.text_message_id = msg.message_id
             result.message_ids.append(msg.message_id)
         return result
@@ -641,7 +706,8 @@ class LCBoutiqueBot:
                 )
             else:
                 await bot.edit_message_text(
-                    new_text, self.cfg.target_chat_id, post.text_message_id, parse_mode=ParseMode.HTML
+                    new_text, self.cfg.target_chat_id, post.text_message_id, parse_mode=ParseMode.HTML,
+                    link_preview_options=NO_PREVIEW,
                 )
         except BadRequest as exc:
             if "not modified" not in str(exc).lower():

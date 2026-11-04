@@ -7,7 +7,20 @@ import re
 
 from .models import Product
 
-ORDER_SECTION = "📩 Comandă pe Instagram: poza, codul, mărimea, culoarea și nr. de telefon"
+DEFAULT_INSTAGRAM_URL = "https://www.instagram.com/_lcboutique"
+_instagram_url = DEFAULT_INSTAGRAM_URL
+
+
+def set_instagram_url(url: str) -> None:
+    """Linkul de comandă din fiecare postare (variabila INSTAGRAM_URL)."""
+    global _instagram_url
+    _instagram_url = url.strip() or DEFAULT_INSTAGRAM_URL
+
+
+def order_section() -> str:
+    """„📩 Comandă aici ➡️ instagram.com/_lcboutique" (linkul se deschide la apăsare)."""
+    shown = re.sub(r"^https?://(www\.)?", "", _instagram_url).split("?")[0].rstrip("/")
+    return f'📩 Comandă aici ➡️ <a href="{html.escape(_instagram_url, quote=True)}">{html.escape(shown)}</a>'
 
 # Limita Telegram pentru textul de sub poze.
 CAPTION_LIMIT = 1024
@@ -65,7 +78,7 @@ def format_post(product: Product, price_lei: int) -> str:
     if measurements:
         lines += ["", "📐 Măsurători:"] + [f"• {m}" for m in measurements]
 
-    lines += ["", ORDER_SECTION]
+    lines += ["", order_section()]
     return "\n".join(lines)
 
 

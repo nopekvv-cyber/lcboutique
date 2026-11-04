@@ -120,6 +120,7 @@
   .bubble img { width: 100%; max-height: 220px; object-fit: cover; display: block; }
   .bubble .txt { padding: 10px 14px 12px; white-space: pre-wrap; font-size: 15px; line-height: 1.45; }
   .bubble .txt b { font-weight: 700; }
+  .bubble .txt .link { color: #3a8dde; }
   .warn { color: var(--danger); font-size: 14px; margin-top: 8px; }
 
   .actions { margin-top: 12px; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
@@ -254,6 +255,11 @@
       <div class="example" id="example"></div>
       <button class="btn" id="save-settings" style="margin-top:14px">Salvează setările</button>
       <div class="hint">Se aplică produselor publicate de acum înainte.</div>
+    </div>
+    <div class="section">
+      <h3>Toate postările</h3>
+      <div class="hint" style="margin-top:0">Rescrie toate postările din grup în formatul de acum (de exemplu linkul „Comandă aici ➡️”). Prețurile și culorile rămân cum sunt.</div>
+      <button class="btn" id="refresh-all" style="margin-top:12px">Actualizează toate postările</button>
     </div>
     <div class="section">
       <h3>Topicuri</h3>
@@ -431,7 +437,8 @@ function renderPreview(html) {
   // textul vine de la server: doar <b> și caractere escapate; îl afișăm fără HTML executabil
   const box = $("pv-text"); box.innerHTML = "";
   const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.body.childNodes.forEach((n) => box.appendChild(n.nodeName === "B" ? el("b", "", n.textContent) : document.createTextNode(n.textContent)));
+  doc.body.childNodes.forEach((n) => box.appendChild(
+    n.nodeName === "B" ? el("b", "", n.textContent) : n.nodeName === "A" ? el("span", "link", n.textContent) : document.createTextNode(n.textContent)));
 }
 async function preview() {
   if (!state.post) return;
@@ -554,6 +561,16 @@ async function saveSettings() {
   } catch (e) { toast(e.message, true); }
 }
 
+async function refreshAll() {
+  if (!(await ask("Actualizăm toate postările din grup în formatul nou? Durează câteva minute; vă scriu în chatul cu botul când e gata."))) return;
+  $("refresh-all").disabled = true;
+  try {
+    const r = await (await api("/api/refresh-all", { method: "POST" })).json();
+    toast(r.already_running ? "Actualizarea rulează deja" : r.total ? `Pornit: ${r.total} postări ✓` : "Nu sunt postări de actualizat");
+  } catch (e) { toast(e.message, true); }
+  finally { $("refresh-all").disabled = false; }
+}
+
 // ---------- pornire ----------
 async function refreshMeta() {
   state.meta = await (await api("/api/meta")).json();
@@ -596,6 +613,7 @@ $("a-repost").onclick = repost;
 $("a-delete").onclick = remove;
 for (const id of ["s-uah", "s-usd", "s-ship"]) $(id).oninput = renderExample;
 $("save-settings").onclick = saveSettings;
+$("refresh-all").onclick = refreshAll;
 init();
 </script>
 </body>
