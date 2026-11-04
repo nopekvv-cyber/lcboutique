@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import os
 
 import anthropic
 
@@ -68,13 +69,20 @@ Reguli:
 """
 
 
+def clean_api_key(value: str | None) -> str | None:
+    """Cheia lipită în Railway cu spații, rânduri noi sau ghilimele în plus → cheia curată."""
+    if not value:
+        return None
+    return value.strip().strip("\"'").strip() or None
+
+
 class AnalysisError(Exception):
     pass
 
 
 class Analyzer:
     def __init__(self, model: str, effort: str) -> None:
-        self.client = anthropic.AsyncAnthropic()
+        self.client = anthropic.AsyncAnthropic(api_key=clean_api_key(os.environ.get("ANTHROPIC_API_KEY")))
         self.model = model
         self.effort = effort
 
@@ -118,6 +126,14 @@ class Analyzer:
                     betas=["server-side-fallback-2026-07-01"],
                     fallbacks="default",
                 )
+        except anthropic.AuthenticationError as exc:
+            raise AnalysisError(
+                "cheia Claude nu e acceptată. În Railway → lcboutique → Variables verificați ANTHROPIC_API_KEY: "
+                "trebuie să înceapă cu sk-ant- și să fie lipită fără spații sau ghilimele. Dacă e corectă, "
+                "verificați pe console.anthropic.com că cheia nu a fost ștearsă și că aveți credit (Billing)."
+            ) from exc
+        except anthropic.PermissionDeniedError as exc:
+            raise AnalysisError("contul Claude nu are acces (verificați Billing pe console.anthropic.com)") from exc
         except anthropic.RateLimitError as exc:
             raise AnalysisError("limita API Claude a fost atinsă, încercați din nou peste un minut") from exc
         except anthropic.APIStatusError as exc:

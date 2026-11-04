@@ -173,3 +173,11 @@ def test_drop_price_in_dollars_from_text():
     analysis = Analysis(products=[product(prices=[])], notes="")
     res = build_posts(analysis, [Media("photo", "p")], [], CFG, "Дроп 25$")
     assert "25 $ (drop) × 20" in res.posts[0].summary
+
+
+def test_api_key_is_cleaned():
+    from lcboutique.analyzer import clean_api_key
+
+    assert clean_api_key(' "sk-ant-abc123"\n') == "sk-ant-abc123"
+    assert clean_api_key("'sk-ant-x' ") == "sk-ant-x"
+    assert clean_api_key("  ") is None and clean_api_key(None) is None
