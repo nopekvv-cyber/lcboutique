@@ -141,6 +141,10 @@ class LCBoutiqueBot:
         self.app.add_handler(
             MessageHandler(filters.Regex(r"^/(importa|stop)(@\w+)?(\s+\d+)?\s*$") & ~filters.UpdateType.EDITED, self.on_import)
         )
+        # /test: verificarea botului, cu raport în română
+        self.app.add_handler(
+            MessageHandler(filters.Regex(r"^/(test|verificare)(@\w+)?\s*$") & ~filters.UpdateType.EDITED, self.on_test)
+        )
         # /pret 750 ca răspuns la o postare (sau la confirmarea ✅): schimbă prețul postării
         self.app.add_handler(
             MessageHandler(filters.Regex(_PRICE_CMD) & filters.REPLY & ~filters.UpdateType.EDITED, self.on_price)
@@ -285,6 +289,40 @@ class LCBoutiqueBot:
                 log.exception("Nu am putut seta butonul mini-aplicației")
         else:
             log.warning("PUBLIC_URL lipsește: generați un domeniu în Railway ca să meargă mini-aplicația.")
+        if self.cfg.is_configured:
+            # raportul de pornire, în grupul privat (nu blochează pornirea botului)
+            self._spawn(self._send_health_report("🔎 Botul a pornit. Verificare:"))
+
+    def _spawn(self, coro) -> None:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _send_health_report(self, title: str, chat_id: int | None = None) -> None:
+        from .health import format_report, run_checks
+
+        try:
+            text = format_report(await run_checks(self), title)
+        except Exception:
+            log.exception("Verificarea a eșuat")
+            text = f"{title}\n\n⚠️ Verificarea nu a putut rula. Trimiteți poza din Railway → Deploy Logs."
+        try:
+            await self.app.bot.send_message(chat_id or self.cfg.report_chat_id, text)
+        except TelegramError:
+            log.exception("Nu am putut trimite raportul de verificare")
+
+    async def on_test(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        msg = update.effective_message
+        chat = update.effective_chat
+        if msg is None or chat is None:
+            return
+        allowed = chat.id in (self.cfg.source_chat_id, self.cfg.report_chat_id) or (
+            chat.type == "private" and msg.from_user and await self.user_can_edit(msg.from_user.id)
+        )
+        if not allowed:
+            return
+        await msg.reply_text("🔎 Verific… (câteva secunde)")
+        await self._send_health_report("🔎 Rezultatul verificării:", chat.id)
 
     async def _on_shutdown(self, app: Application) -> None:
         runner = getattr(self, "_web_runner", None)

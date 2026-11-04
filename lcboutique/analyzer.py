@@ -86,6 +86,36 @@ class Analyzer:
         self.model = model
         self.effort = effort
 
+    async def check(self) -> tuple[bool, str]:
+        """Verifică dacă cheia și creditul Claude merg (o cerere minusculă). Întoarce (ok, mesaj)."""
+        try:
+            if self.model.startswith("claude-haiku"):
+                await self.client.messages.create(
+                    model=self.model, max_tokens=5, messages=[{"role": "user", "content": "Răspunde doar: ok"}]
+                )
+            else:
+                await self.client.models.retrieve(self.model)
+        except anthropic.AuthenticationError:
+            return False, (
+                "cheia nu e acceptată. În Railway → lcboutique → Variables puneți din nou ANTHROPIC_API_KEY "
+                "(cheie nouă de pe console.anthropic.com → API Keys), fără spații sau ghilimele."
+            )
+        except anthropic.PermissionDeniedError:
+            return False, "contul nu are acces. Verificați Billing pe console.anthropic.com."
+        except anthropic.NotFoundError:
+            return False, f"modelul „{self.model}” nu există. Ștergeți variabila ANTHROPIC_MODEL din Railway."
+        except anthropic.BadRequestError as exc:
+            if "credit" in str(exc).lower():
+                return False, "nu mai e credit. Pe console.anthropic.com → Billing adăugați bani în cont."
+            return False, f"eroare: {exc.message}"
+        except anthropic.RateLimitError:
+            return True, "cheia funcționează (acum e mult de lucru, unele produse pot întârzia puțin)."
+        except anthropic.APIStatusError as exc:
+            return False, f"serverele Claude au răspuns cu eroare {exc.status_code}. Încercați /test peste câteva minute."
+        except anthropic.APIConnectionError:
+            return False, "nu mă pot conecta la Claude. Încercați /test peste câteva minute."
+        return True, "cheia și creditul funcționează."
+
     async def analyze(self, text: str, photos: list[bytes]) -> Analysis:
         content: list[dict] = []
         for i, data in enumerate(photos):
