@@ -27,6 +27,25 @@ Culori: marsala, negru, roșu, roz
 📩 Comandă aici ➡️ instagram.com/_lcboutique
 ```
 
+## Publicare programată
+
+Puteți trimite oricâte produse odată în grupul privat. Botul le procesează imediat și le pune în **coadă**
+(🕒 Programate în mini-aplicație), apoi le publică:
+- **Imediat** (implicit): la un minut după ce ați terminat de trimis, grupate pe topicuri;
+- **Programat**: între orele alese (ex. 09:00–21:00), câte N produse la fiecare X minute, ora Chișinăului.
+
+În 🕒 Programate vedeți ordinea și ora la care se publică fiecare produs, le puteți muta mai devreme / mai târziu,
+edita (preț, culori, reducere…) înainte de publicare, publica imediat sau scoate din coadă. Coada se păstrează și
+după o repornire a botului.
+
+**Același cod nu se publică de două ori** în 30 de zile: botul vă anunță în grupul privat și nu dublează postarea.
+
+## Reducere și stoc epuizat
+
+În editorul fiecărui produs (publicat sau programat):
+- **Preț vechi** (sau butonul −10%): postarea arată `Preț: ~~790 lei~~ 690 lei 🔥 −13%`;
+- **Stoc epuizat**: deasupra postării apare „❌ STOC EPUIZAT”, ca clientele să nu mai întrebe.
+
 ## Mini-aplicația de editare
 
 În chatul privat cu botul apare butonul **📝 Editare** (sau scrieți `/app`). Din ea puteți:

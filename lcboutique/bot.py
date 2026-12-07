@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
+from datetime import datetime
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -26,17 +28,20 @@ from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
 from .analyzer import AnalysisError, Analyzer
 from .config import Config, PricingConfig
-from .formatter import fits_caption, format_post, set_instagram_url, set_price
-from .models import TOPICS, Product
+from .formatter import fits_caption, render_post, set_instagram_url, set_price
+from .models import CATEGORY_ORDER, TOPICS
 from .pipeline import Media, ReadyPost, build_posts
 from .storage import Post as StoredPost
 from .importer import legacy_post
-from .storage import Storage, new_post
+from .schedule import TZ, Schedule, human_time
+from .storage import Queued, Storage, new_post
 from .topics import TopicStore, decode, encode, match_topic
 
 log = logging.getLogger(__name__)
 
 MAX_ALBUM = 10  # limita Telegram pentru un album
+DUPLICATE_DAYS = 30  # același cod nu se republică automat în acest interval
+SCHEDULER_TICK = 20  # secunde între verificările programului de publicare
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)  # fără previzualizarea linkului Instagram sub text
 _POST_LINK = re.compile(r"t\.me/(?:c/\d+|\w+)/(\d+)")
 _PRICE_CMD = re.compile(r"^/pre[tț](?:@\w+)?\s+(\d[\d ]*)\s*(?:lei)?\s*$", re.I)
@@ -181,7 +186,6 @@ class LCBoutiqueBot:
         self._pending: Unit | None = None
         self._pending_timer = Timer()
 
-        self._ready: list[ReadyPost] = []
         self._publish_timer = Timer()
         self._in_flight = 0
         self._publish_lock = asyncio.Lock()
@@ -299,6 +303,9 @@ class LCBoutiqueBot:
         if self.cfg.is_configured:
             # raportul de pornire, în grupul privat (nu blochează pornirea botului)
             self._spawn(self._send_health_report("🔎 Botul a pornit. Verificare:"))
+            # publicarea programată + ce a rămas în coadă de dinainte de repornire
+            self._spawn(self._scheduler_loop())
+            self._schedule_publish()
 
     def _spawn(self, coro) -> None:
         task = asyncio.create_task(coro)
@@ -339,7 +346,7 @@ class LCBoutiqueBot:
             offset += len(posts)
             for post in posts:
                 try:
-                    await self._edit_text(post, format_post(Product(**post.product), post.price_lei))
+                    await self._edit_text(post, render_post(post.product, post.price_lei, post.extra))
                     done += 1
                 except RetryAfter as exc:
                     delay = exc.retry_after.total_seconds() if hasattr(exc.retry_after, "total_seconds") else exc.retry_after
@@ -549,7 +556,7 @@ class LCBoutiqueBot:
             for post in result.posts:
                 post.source_chat_id = unit.chat_id
                 post.source_message_id = unit.first_message_id
-            self._ready.extend(result.posts)
+                await self._enqueue(post)
             if result.problems:
                 await self._report(unit.chat_id, unit.first_message_id, "⚠️ " + "\n⚠️ ".join(result.problems))
         except AnalysisError as exc:
@@ -567,57 +574,129 @@ class LCBoutiqueBot:
 
     # ---------- publicarea ----------
 
-    def _schedule_publish(self) -> None:
-        self._publish_timer.start(self.cfg.publish_delay, self._publish_ready)
+    @property
+    def schedule(self) -> Schedule:
+        return Schedule.from_settings(self.storage.get_settings())
 
-    async def _publish_ready(self) -> None:
-        if self._in_flight or self._pending or self._albums:
-            # mai sunt produse în lucru: așteptăm ca lotul să fie complet
-            self._publish_timer.start(max(self.cfg.publish_delay, 5.0), self._publish_ready)
+    async def _enqueue(self, post: ReadyPost) -> None:
+        """Pune produsul în coadă (sau îl refuză dacă același cod e deja publicat/în coadă)."""
+        code = post.product.code if post.product else ""
+        found = self.storage.find_code(code, time.time() - DUPLICATE_DAYS * 86400) if code else None
+        if found:
+            where, item_id, when = found
+            date = datetime.fromtimestamp(when, TZ).strftime("%d.%m")
+            text = (
+                f"⚠️ Codul {code} e deja în coada de publicare (nr. {item_id}). Nu l-am pus a doua oară."
+                if where == "queue"
+                else f"⚠️ Codul {code} a fost deja publicat pe {date} (nr. {item_id}). Nu l-am publicat din nou.\n"
+                "Ca să apară sus, deschideți-l în aplicație → „Ridică sus în topic”. Dacă vreți totuși o postare "
+                "nouă, ștergeți-o pe cea veche din aplicație și trimiteți produsul din nou."
+            )
+            await self._report(post.source_chat_id, post.source_message_id, text)
             return
-        async with self._publish_lock:
-            batch, self._ready = self._ready, []
-            # gruparea pe categorii (sortare stabilă: ordinea din grup se păstrează)
-            for post in sorted(batch, key=lambda p: p.sort_key):
-                try:
-                    sent = await self._send(post.text, post.media, post.category)
-                    stored = self._store(post, sent)
-                    if self.cfg.confirm_in_source:
-                        topic = TOPICS.get(post.category, post.category)
-                        where = (
-                            f"în topicul „{topic}”"
-                            if sent.thread_id
-                            else f"în General (topicul „{topic}” nu e învățat — scrieți /id în el)"
-                        )
-                        await self._report(
-                            post.source_chat_id,
-                            post.source_message_id,
-                            f"✅ Publicat {where} (nr. {stored.id if stored else '—'}): {post.summary}\n"
-                            f"{self._post_link(sent.text_message_id)}\n"
-                            "Alt preț? Răspundeți la acest mesaj cu: /pret 750",
-                        )
-                except TelegramError as exc:
-                    log.exception("Publicarea a eșuat")
-                    await self._report(post.source_chat_id, post.source_message_id, f"❌ Publicarea a eșuat: {exc}")
-                await asyncio.sleep(PAUSE_BETWEEN_POSTS)
-
-    def _store(self, post: ReadyPost, sent: Sent) -> StoredPost | None:
-        if post.product is None:
-            return None
-        return self.storage.add_post(
-            new_post(
-                category=post.category,
-                product=post.product.model_dump(),
-                price_lei=post.price_lei,
-                text_message_id=sent.text_message_id,
-                is_caption=sent.is_caption,
-                message_ids=sent.message_ids,
-                media_group_ids=sent.media_group_ids,
-                media=[m.__dict__ for m in post.media],
-                thread_id=sent.thread_id,
-                calc=post.calc,
+        item = self.storage.enqueue(
+            Queued(
+                id=0, created_at=time.time(), position=0, category=post.category,
+                product=post.product.model_dump() if post.product else {}, price_lei=post.price_lei,
+                media=[m.__dict__ for m in post.media], calc=post.calc, summary=post.summary,
+                source_chat_id=post.source_chat_id, source_message_id=post.source_message_id,
             )
         )
+        schedule = self.schedule
+        if schedule.scheduled and self.cfg.confirm_in_source:
+            queue = self.storage.list_queue()
+            now = datetime.now(TZ)
+            times = schedule.estimate(len(queue), now)
+            index = next((i for i, q in enumerate(queue) if q.id == item.id), len(queue) - 1)
+            when = human_time(times[index], now) if index < len(times) else "curând"
+            await self._report(
+                post.source_chat_id, post.source_message_id,
+                f"🕒 Programat {when} (locul {index + 1} în coadă): {post.summary.splitlines()[0]}",
+            )
+
+    def _schedule_publish(self) -> None:
+        if not self.schedule.scheduled:
+            self._publish_timer.start(self.cfg.publish_delay, self._publish_due)
+
+    async def _publish_due(self) -> None:
+        """Mod „imediat": publică tot ce e în coadă, după ce s-a terminat lotul trimis."""
+        if self.schedule.scheduled:
+            return
+        if self._in_flight or self._pending or self._albums:
+            # mai sunt produse în lucru: așteptăm ca lotul să fie complet
+            self._publish_timer.start(max(self.cfg.publish_delay, 5.0), self._publish_due)
+            return
+        queue = self.storage.list_queue()
+        # gruparea pe categorii (sortare stabilă: ordinea din coadă se păstrează)
+        order = {key: i for i, key in enumerate(CATEGORY_ORDER)}
+        await self.publish_items(sorted(queue, key=lambda q: order.get(q.category, len(order))))
+
+    async def _scheduler_loop(self) -> None:
+        """Mod „programat": la fiecare oră din program publică următoarele produse din coadă."""
+        while True:
+            try:
+                await self._scheduler_tick(datetime.now(TZ))
+            except Exception:
+                log.exception("Eroare în programarea publicării")
+            await asyncio.sleep(SCHEDULER_TICK)
+
+    async def _scheduler_tick(self, now: datetime) -> None:
+        schedule = self.schedule
+        if not schedule.scheduled:
+            return
+        slot = schedule.latest_slot(now)
+        if slot is None:
+            return
+        last = self.storage.get_settings().get("last_slot")
+        self.storage.set_setting("last_slot", slot.isoformat())
+        if last is None or datetime.fromisoformat(last) >= slot:
+            return  # prima pornire sau ora asta a fost deja făcută (nu recuperăm orele pierdute)
+        await self.publish_items(self.storage.list_queue()[: schedule.per_slot])
+
+    async def publish_items(self, items: list[Queued]) -> int:
+        """Publică produsele din coadă, pe rând. Întoarce câte au reușit."""
+        done = 0
+        async with self._publish_lock:
+            for n, item in enumerate(items):
+                if self.storage.get_queued(item.id) is None:
+                    continue  # scos din coadă între timp
+                if n:
+                    await asyncio.sleep(PAUSE_BETWEEN_POSTS)
+                if await self._publish_one(item):
+                    done += 1
+        return done
+
+    async def _publish_one(self, item: Queued) -> bool:
+        try:
+            text = render_post(item.product, item.price_lei, item.extra)
+            sent = await self._send(text, [Media(**m) for m in item.media], item.category)
+        except (TelegramError, ValueError) as exc:
+            log.exception("Publicarea a eșuat")
+            await self._report(item.source_chat_id, item.source_message_id, f"❌ Publicarea a eșuat: {exc}")
+            return False
+        self.storage.delete_queued(item.id)
+        stored = self.storage.add_post(
+            new_post(
+                category=item.category, product=item.product, price_lei=item.price_lei,
+                text_message_id=sent.text_message_id, is_caption=sent.is_caption, message_ids=sent.message_ids,
+                media_group_ids=sent.media_group_ids, media=item.media, thread_id=sent.thread_id,
+                calc=item.calc, extra=dict(item.extra),
+            )
+        )
+        if self.cfg.confirm_in_source:
+            topic = TOPICS.get(item.category, item.category)
+            where = (
+                f"în topicul „{topic}”"
+                if sent.thread_id
+                else f"în General (topicul „{topic}” nu e învățat — scrieți /id în el)"
+            )
+            await self._report(
+                item.source_chat_id, item.source_message_id,
+                f"✅ Publicat {where} (nr. {stored.id}): {item.summary}\n"
+                f"{self._post_link(sent.text_message_id)}\n"
+                "Alt preț? Răspundeți la acest mesaj cu: /pret 750",
+            )
+        return True
 
     async def _send(self, text: str, media: list[Media], category: str) -> Sent:
         """Publică textul și pozele în topicul categoriei: întâi pozele, textul la final."""
@@ -671,10 +750,15 @@ class LCBoutiqueBot:
     # ---------- editarea postărilor (comanda /pret și mini-aplicația) ----------
 
     async def edit_post(
-        self, post: StoredPost, product: dict, price_lei: int, category: str, repost: bool = False
+        self, post: StoredPost, product: dict, price_lei: int, category: str, repost: bool = False,
+        extra: dict | None = None,
     ) -> StoredPost:
-        """Rescrie postarea cu datele noi. Dacă se schimbă topicul (sau repost=True), postarea e republicată."""
-        new_text = format_post(Product(**product), price_lei)
+        """Rescrie postarea cu datele noi. Dacă se schimbă topicul (sau repost=True), postarea e republicată.
+
+        extra: reducerea și stocul ({"old_price": 790, "sold_out": False}); None = rămân cum erau.
+        """
+        extra = {**post.extra, **(extra or {})}
+        new_text = render_post(product, price_lei, extra)
         if fits_caption(new_text) is False and post.is_caption:
             raise ValueError("Textul este prea lung pentru a fi sub poze (maxim 1024 de caractere).")
         legacy = post.extra.get("legacy", False)
@@ -693,7 +777,7 @@ class LCBoutiqueBot:
             )
         else:
             await self._edit_text(post, new_text)
-        post.product, post.price_lei, post.category = product, price_lei, category
+        post.product, post.price_lei, post.category, post.extra = product, price_lei, category, extra
         self.storage.update_post(post)
         return post
 
@@ -726,7 +810,7 @@ class LCBoutiqueBot:
         if post.is_caption and removed_id == post.text_message_id:
             # textul era sub această poză: îl punem pe poza următoare (sau pe cea dinainte)
             holder = media_ids[index + 1] if index + 1 < len(media_ids) else media_ids[index - 1]
-            text = format_post(Product(**post.product), post.price_lei)
+            text = render_post(post.product, post.price_lei, post.extra)
             await self.app.bot.edit_message_caption(
                 self.cfg.target_chat_id, holder, caption=text, parse_mode=ParseMode.HTML
             )

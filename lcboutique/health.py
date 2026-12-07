@@ -58,6 +58,14 @@ async def run_checks(bot: "LCBoutiqueBot") -> list[tuple[bool, str]]:
     else:
         results.append((True, "Aplicația de editare: activă (butonul 📝 Editare din chatul cu botul)."))
 
+    schedule = bot.schedule
+    queued = bot.storage.queue_count()
+    if schedule.scheduled:
+        results.append((True, f"Publicare programată: {schedule.start}–{schedule.end}, ≈ {schedule.per_day} produse pe zi. "
+                              f"În coadă: {queued}."))
+    else:
+        results.append((True, f"Publicare imediată. În coadă: {queued}."))
+
     data_dir = Path(cfg.data_dir).resolve()
     if os.path.ismount(data_dir):
         results.append((True, f"Salvarea datelor: activă ({bot.storage.count()} produse în aplicație)."))

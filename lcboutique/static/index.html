@@ -155,6 +155,46 @@
   .tabbar button.on { color: var(--rose); }
   .tabbar button.on .i { filter: none; opacity: 1; }
 
+  /* coada de publicare */
+  .plan { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); margin-bottom: 12px; }
+  .plan b { font-size: 19px; }
+  .plan .row { display: flex; gap: 10px; margin-top: 12px; }
+  .plan .row .btn { padding: 13px; font-size: 16px; }
+  .btn.soft { background: var(--rose-soft); color: var(--rose); }
+  .qrow { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: var(--radius); padding: 10px;
+    box-shadow: var(--shadow); margin-top: 10px; }
+  .qrow img, .qrow .ph { width: 64px; height: 80px; border-radius: 12px; object-fit: cover; background: var(--rose-soft); flex: none; }
+  .qrow .info { flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; }
+  .qrow .t { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qrow .s { color: var(--hint); font-size: 13px; margin-top: 2px; }
+  .qrow .when { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--rose);
+    background: var(--rose-soft); border-radius: 999px; padding: 3px 10px; }
+  .qrow .moves { display: flex; flex-direction: column; gap: 6px; }
+  .qrow .moves button { width: 40px; height: 36px; border: 0; border-radius: 10px; background: var(--rose-soft); color: var(--rose); font-size: 16px; }
+  .qrow .moves button:disabled { opacity: .3; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--rose); color: var(--rose-text);
+    font-size: 11px; line-height: 18px; margin-left: 2px; vertical-align: 2px; }
+
+  /* reducere și stoc */
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+  .switch input { width: 52px; height: 30px; appearance: none; -webkit-appearance: none; background: var(--line); border-radius: 999px;
+    position: relative; border: 0; padding: 0; transition: background .2s; flex: none; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .switch input:checked { background: var(--danger); }
+  .switch input:checked::after { left: 25px; }
+  .discount { display: flex; gap: 8px; }
+  .discount button { flex: none; border: 0; border-radius: 14px; padding: 0 14px; background: var(--rose-soft); color: var(--rose); font-weight: 700; }
+  .pill s { opacity: .55; font-weight: 600; margin-right: 4px; }
+  .tag.sold { background: var(--danger); }
+
+  /* program */
+  .seg { display: flex; background: var(--bg); border-radius: 14px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 11px 8px; border-radius: 11px; font-weight: 600; font-size: 15px; color: var(--hint); }
+  .seg button.on { background: var(--card); color: var(--rose); box-shadow: var(--shadow); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .two .field + .field { margin-top: 0; }
+
   .toast { position: fixed; left: 16px; right: 16px; bottom: calc(90px + var(--safe-bottom)); z-index: 30; text-align: center;
     background: #1d1a1c; color: #fff; padding: 14px 16px; border-radius: 14px; font-size: 16px;
     opacity: 0; transform: translateY(8px); transition: all .2s; pointer-events: none; }
@@ -180,6 +220,15 @@
   </main>
 </section>
 
+<!-- ============ PROGRAMATE ============ -->
+<section id="view-queue" class="hidden">
+  <div class="top"><div class="brand"><h1>Programate</h1><div class="count" id="q-count"></div></div></div>
+  <main style="padding-top:0">
+    <div class="plan" id="plan"></div>
+    <div id="queue"></div>
+  </main>
+</section>
+
 <!-- ============ EDITARE ============ -->
 <section id="view-edit" class="hidden">
   <div class="bar"><button class="back" id="back">‹ Înapoi</button><div class="title">Editare produs</div></div>
@@ -196,6 +245,14 @@
         <button class="step" data-step="50">+50</button>
       </div>
       <div class="hint" id="calc"></div>
+    </div>
+
+    <div class="section">
+      <h3>Reducere și stoc</h3>
+      <div class="field"><label for="f-old">Preț vechi (tăiat), pentru reducere</label>
+        <div class="discount"><input id="f-old" type="number" inputmode="numeric" placeholder="gol = fără reducere"><button id="disc10">−10%</button><button id="disc0">Fără</button></div>
+      </div>
+      <label class="switch"><span><b>Stoc epuizat</b><br><small class="hint">Postarea rămâne, cu „❌ STOC EPUIZAT” deasupra</small></span><input type="checkbox" id="f-sold"></label>
     </div>
 
     <div class="section">
@@ -239,6 +296,10 @@
       <button class="action" id="a-repost"><span class="ic">⬆️</span><span>Ridică sus în topic<small>O publică din nou, ca să apară printre primele</small></span></button>
       <button class="action danger" id="a-delete"><span class="ic">🗑</span><span>Șterge postarea</span></button>
     </div>
+    <div class="actions hidden" id="queue-actions">
+      <button class="action" id="q-now"><span class="ic">🚀</span><span>Publică acum<small>Fără să mai aștepte ora din program</small></span></button>
+      <button class="action danger" id="q-remove"><span class="ic">🗑</span><span>Scoate din coadă<small>Nu se mai publică</small></span></button>
+    </div>
   </main>
   <div class="savebar" id="savebar"><button class="btn" id="save">Salvează modificările</button></div>
 </section>
@@ -257,6 +318,25 @@
       <div class="hint">Se aplică produselor publicate de acum înainte.</div>
     </div>
     <div class="section">
+      <h3>Când se publică</h3>
+      <div class="seg" id="s-mode"><button data-mode="imediat">Imediat</button><button data-mode="programat">Programat</button></div>
+      <div id="s-sched">
+        <div class="two" style="margin-top:14px">
+          <div class="field"><label for="s-start">De la ora</label><input id="s-start" type="time"></div>
+          <div class="field"><label for="s-end">Până la ora</label><input id="s-end" type="time"></div>
+        </div>
+        <div class="two" style="margin-top:12px">
+          <div class="field"><label for="s-interval">La fiecare</label><select id="s-interval">
+            <option value="15">15 minute</option><option value="30">30 minute</option><option value="45">45 minute</option>
+            <option value="60">1 oră</option><option value="90">1,5 ore</option><option value="120">2 ore</option><option value="180">3 ore</option></select></div>
+          <div class="field"><label for="s-per">Câte produse odată</label><select id="s-per">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+        </div>
+      </div>
+      <div class="example" id="s-plan"></div>
+      <button class="btn" id="save-schedule" style="margin-top:14px">Salvează programul</button>
+    </div>
+    <div class="section">
       <h3>Toate postările</h3>
       <div class="hint" style="margin-top:0">Rescrie toate postările din grup în formatul de acum (de exemplu linkul „Comandă aici ➡️”). Prețurile și culorile rămân cum sunt.</div>
       <button class="btn" id="refresh-all" style="margin-top:12px">Actualizează toate postările</button>
@@ -271,6 +351,8 @@
         <li>Puneți pozele și textul producătorului în grupul privat — botul publică singur produsul în topicul potrivit.</li>
         <li>Aici apăsați pe un produs ca să schimbați prețul, culorile, mărimile sau orice alt detaliu.</li>
         <li>„Ridică sus” republică produsul, ca să apară printre primele în topic.</li>
+        <li>Cu programul „Programat” puteți trimite multe produse odată: botul le publică singur, pe rând, la orele alese. Le vedeți la 🕒 Programate.</li>
+        <li>Același cod nu se publică de două ori: botul vă anunță dacă produsul e deja în grup.</li>
         <li>Postările vechi ale botului se adaugă aici cu /importa (în chatul cu botul).</li>
       </ul>
     </div>
@@ -279,6 +361,7 @@
 
 <nav class="tabbar" id="tabbar">
   <button id="tab-list" class="on"><span class="i">🛍️</span>Produse</button>
+  <button id="tab-queue"><span class="i">🕒</span>Programate<span class="badge hidden" id="q-badge"></span></button>
   <button id="tab-settings"><span class="i">⚙️</span>Setări</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -287,7 +370,8 @@
 const tg = window.Telegram && window.Telegram.WebApp;
 const $ = (id) => document.getElementById(id);
 const PAGE = 50;
-const state = { meta: null, posts: [], offset: 0, filter: "", post: null, colors: [], dirty: false, photos: {} };
+const state = { meta: null, posts: [], offset: 0, filter: "", post: null, kind: "posts", back: "list", colors: [], dirty: false, photos: {}, mode: "imediat" };
+const base = () => `/api/${state.kind}/${state.post.id}`;
 
 if (tg) {
   tg.ready(); tg.expand();
@@ -314,20 +398,25 @@ async function api(path, options = {}) {
   }
   return res;
 }
-async function photo(id, i = 0) {
-  const key = id + ":" + i;
+async function photo(id, i = 0, kind = "posts") {
+  const key = kind + ":" + id + ":" + i;
   if (!(key in state.photos)) {
-    state.photos[key] = api(`/api/posts/${id}/photo?i=${i}`).then((r) => r.blob()).then(URL.createObjectURL).catch(() => "");
+    state.photos[key] = api(`/api/${kind}/${id}/photo?i=${i}`).then((r) => r.blob()).then(URL.createObjectURL).catch(() => "");
   }
   return state.photos[key];
+}
+function forgetPhotos(id, kind) {
+  Object.keys(state.photos).filter((k) => k.startsWith(kind + ":" + id + ":")).forEach((k) => delete state.photos[k]);
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 // ---------- navigare ----------
 function show(view) {
-  for (const v of ["list", "edit", "settings"]) $("view-" + v).classList.toggle("hidden", v !== view);
+  for (const v of ["list", "queue", "edit", "settings"]) $("view-" + v).classList.toggle("hidden", v !== view);
   $("tabbar").classList.toggle("hidden", view === "edit");
-  $("tab-list").classList.toggle("on", view !== "settings");
+  if (view !== "edit") state.back = view;
+  $("tab-list").classList.toggle("on", view === "list");
+  $("tab-queue").classList.toggle("on", view === "queue");
   $("tab-settings").classList.toggle("on", view === "settings");
   if (view !== "edit") $("savebar").classList.remove("on");
   if (tg) view === "edit" ? tg.BackButton.show() : tg.BackButton.hide();
@@ -335,7 +424,7 @@ function show(view) {
 }
 async function leaveEditor() {
   if (state.dirty && !(await ask("Aveți modificări nesalvate. Ieșiți fără să salvați?"))) return;
-  state.dirty = false; show("list");
+  state.dirty = false; show(state.back);
 }
 
 // ---------- lista de produse ----------
@@ -355,8 +444,12 @@ function card(p) {
   const b = el("button", "item");
   const pic = el("div", "pic"); const img = el("img"); img.alt = ""; img.loading = "lazy";
   pic.appendChild(img);
-  pic.appendChild(el("div", "pill", p.price_lei + " lei"));
-  if (p.legacy) pic.appendChild(el("div", "tag", "veche"));
+  const pill = el("div", "pill");
+  if (p.old_price) pill.appendChild(el("s", "", p.old_price));
+  pill.append(p.price_lei + " lei");
+  pic.appendChild(pill);
+  if (p.sold_out) pic.appendChild(el("div", "tag sold", "epuizat"));
+  else if (p.legacy) pic.appendChild(el("div", "tag", "veche"));
   const meta = el("div", "meta");
   meta.appendChild(el("div", "name", p.title || "Fără denumire"));
   meta.appendChild(el("div", "code", [p.code && "Cod " + p.code, p.topic].filter(Boolean).join(" · ")));
@@ -397,6 +490,7 @@ function formData() {
     material: $("f-material").value, composition: $("f-composition").value,
     colors: state.colors, measurements: $("f-measurements").value.split("\n"),
     price_lei: parseInt($("f-price").value, 10) || 0, category: $("f-category").value,
+    old_price: $("f-old").value.trim(), sold_out: $("f-sold").checked,
   };
 }
 function markDirty() {
@@ -422,7 +516,7 @@ function renderPhotos(post) {
   const box = $("photos"); box.innerHTML = "";
   post.media.forEach((kind, i) => {
     const f = el("div", "photo");
-    if (kind === "photo") { const img = el("img"); img.alt = ""; f.appendChild(img); photo(post.id, i).then((u) => { if (u) img.src = u; }); }
+    if (kind === "photo") { const img = el("img"); img.alt = ""; f.appendChild(img); photo(post.id, i, state.kind).then((u) => { if (u) img.src = u; }); }
     else f.appendChild(el("div", "video", "🎬"));
     f.appendChild(el("div", "num", `${i + 1} / ${post.media.length}`));
     if (!post.legacy && post.media.length > 1) {
@@ -438,16 +532,20 @@ function renderPreview(html) {
   const box = $("pv-text"); box.innerHTML = "";
   const doc = new DOMParser().parseFromString(html, "text/html");
   doc.body.childNodes.forEach((n) => box.appendChild(
-    n.nodeName === "B" ? el("b", "", n.textContent) : n.nodeName === "A" ? el("span", "link", n.textContent) : document.createTextNode(n.textContent)));
+    n.nodeName === "B" ? el("b", "", n.textContent) : n.nodeName === "S" ? el("s", "", n.textContent)
+      : n.nodeName === "A" ? el("span", "link", n.textContent) : document.createTextNode(n.textContent)));
 }
 async function preview() {
   if (!state.post) return;
   try {
-    const r = await (await api(`/api/posts/${state.post.id}/preview`, { method: "POST", body: JSON.stringify(formData()) })).json();
+    const r = await (await api(`${base()}/preview`, { method: "POST", body: JSON.stringify(formData()) })).json();
     renderPreview(r.text);
     const tooLong = r.length > r.limit;
-    $("pv-warn").classList.toggle("hidden", !tooLong);
-    $("pv-warn").textContent = tooLong ? `Textul e prea lung pentru Telegram (${r.length} din ${r.limit} caractere). Scurtați măsurătorile.` : "";
+    const warn = !tooLong ? "" : state.kind === "queue"
+      ? `Textul e lung (${r.length} din ${r.limit} caractere): va apărea ca mesaj separat sub poze. Scurtați măsurătorile ca să fie sub poze.`
+      : `Textul e prea lung pentru Telegram (${r.length} din ${r.limit} caractere). Scurtați măsurătorile.`;
+    $("pv-warn").classList.toggle("hidden", !warn);
+    $("pv-warn").textContent = warn;
   } catch (e) {
     $("pv-warn").classList.remove("hidden"); $("pv-warn").textContent = e.message;
   }
@@ -462,14 +560,20 @@ function fillEditor(post) {
   state.colors = [...(p.colors || [])]; renderColors();
   $("f-category").value = post.category;
   $("calc").textContent = post.calc ? "Calculat automat: " + post.calc : "";
+  $("f-old").value = post.old_price || "";
+  $("f-sold").checked = !!post.sold_out;
   $("legacy-note").classList.toggle("hidden", !post.legacy);
-  $("a-open").href = post.link;
+  const queued = state.kind === "queue";
+  document.querySelector("#view-edit .bar .title").textContent = queued ? "Produs programat" : "Editare produs";
+  $("queue-actions").classList.toggle("hidden", !queued);
+  $("a-open").closest(".actions").classList.toggle("hidden", queued);
+  if (!queued) $("a-open").href = post.link;
   $("a-repost").classList.toggle("hidden", !!post.legacy);
   $("a-delete").classList.toggle("hidden", !!post.legacy);
   updateTopicHint();
   renderPhotos(post);
   $("pv-img").classList.add("hidden");
-  if (post.media[0] === "photo") photo(post.id).then((u) => { if (u) { $("pv-img").src = u; $("pv-img").classList.remove("hidden"); } });
+  if (post.media[0] === "photo") photo(post.id, 0, state.kind).then((u) => { if (u) { $("pv-img").src = u; $("pv-img").classList.remove("hidden"); } });
   renderPreview("");
   preview();
 }
@@ -477,40 +581,43 @@ function updateTopicHint() {
   const key = $("f-category").value;
   const t = state.meta.topics.find((x) => x.key === key);
   let text = "";
-  if (state.post && key !== state.post.category) text = state.post.legacy ? "Se schimbă doar eticheta (postarea veche rămâne pe loc)." : "La salvare, postarea se mută în acest topic.";
+  if (state.post && key !== state.post.category) text = state.kind === "queue" ? "Se va publica în acest topic." : state.post.legacy ? "Se schimbă doar eticheta (postarea veche rămâne pe loc)." : "La salvare, postarea se mută în acest topic.";
   if (t && !t.learned) text += (text ? " " : "") + "Acest topic nu e învățat încă (scrieți /id în el), postarea ar ajunge în General.";
   $("topic-hint").textContent = text;
 }
-async function openEditor(id) {
+async function openEditor(id, kind = "posts") {
   try {
-    const post = await (await api(`/api/posts/${id}`)).json();
-    show("edit"); fillEditor(post);
+    const post = await (await api(`/api/${kind}/${id}`)).json();
+    state.kind = kind; show("edit"); fillEditor(post);
   } catch (e) { toast(e.message, true); }
 }
 async function save() {
   const data = formData();
   if (!data.title.trim()) return toast("Scrieți denumirea produsului", true);
   if (data.price_lei <= 0) return toast("Scrieți prețul", true);
-  const moving = data.category !== state.post.category && !state.post.legacy;
+  const old = parseInt(data.old_price, 10);
+  if (data.old_price && !(old > data.price_lei)) return toast("Prețul vechi trebuie să fie mai mare decât prețul nou", true);
+  const queued = state.kind === "queue";
+  const moving = !queued && data.category !== state.post.category && !state.post.legacy;
   $("save").disabled = true; $("save").textContent = moving ? "Se mută postarea…" : "Se salvează…";
   try {
-    await api(`/api/posts/${state.post.id}`, { method: "PUT", body: JSON.stringify(data) });
+    await api(base(), { method: "PUT", body: JSON.stringify(data) });
     state.dirty = false;
-    toast(moving ? "Gata! Postarea e în topicul nou ✓" : "Salvat! Postarea din grup e actualizată ✓");
-    const fresh = await (await api(`/api/posts/${state.post.id}`)).json();
-    fillEditor(fresh); refreshMeta(); loadPosts();
+    toast(queued ? "Salvat ✓ Se publică așa cum arată acum" : moving ? "Gata! Postarea e în topicul nou ✓" : "Salvat! Postarea din grup e actualizată ✓");
+    const fresh = await (await api(base())).json();
+    fillEditor(fresh); refreshMeta(); queued ? loadQueue() : loadPosts();
   } catch (e) { toast(e.message, true); }
   finally { $("save").disabled = false; $("save").textContent = "Salvează modificările"; }
 }
 async function removePhoto(i) {
   if (!(await ask("Scoateți această poză din postare?"))) return;
   try {
-    await api(`/api/posts/${state.post.id}/photos/${i}`, { method: "DELETE" });
-    Object.keys(state.photos).filter((k) => k.startsWith(state.post.id + ":")).forEach((k) => delete state.photos[k]);
-    const fresh = await (await api(`/api/posts/${state.post.id}`)).json();
+    await api(`${base()}/photos/${i}`, { method: "DELETE" });
+    forgetPhotos(state.post.id, state.kind);
+    const fresh = await (await api(base())).json();
     state.post.media = fresh.media; renderPhotos(state.post);
     toast("Poza a fost scoasă ✓");
-    loadPosts();
+    state.kind === "queue" ? loadQueue() : loadPosts();
   } catch (e) { toast(e.message, true); }
 }
 async function repost() {
@@ -529,6 +636,97 @@ async function remove() {
   try {
     await api(`/api/posts/${state.post.id}`, { method: "DELETE" });
     state.dirty = false; toast("Produsul a fost șters"); show("list"); refreshMeta(); loadPosts();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- reducere ----------
+function discount(percent) {
+  tap();
+  const price = parseInt($("f-price").value, 10) || 0;
+  if (!percent) { $("f-old").value = ""; markDirty(); return; }
+  const old = parseInt($("f-old").value, 10) || price;
+  $("f-old").value = old;
+  $("f-price").value = Math.max(10, Math.round(old * (1 - percent / 100) / 10) * 10);
+  markDirty();
+}
+
+// ---------- coada (programate) ----------
+function renderPlan(queue) {
+  const box = $("plan"); box.innerHTML = "";
+  const sch = state.meta.schedule;
+  if (sch.mode === "programat") {
+    box.appendChild(el("b", "", queue.length ? `Următoarea publicare: ${queue[0].eta || "—"}` : "Coada e goală"));
+    box.appendChild(el("div", "hint", `Program: ${sch.start}–${sch.end}, câte ${sch.per_slot} la fiecare ${sch.interval >= 60 ? (sch.interval / 60).toString().replace(".", ",") + " " + (sch.interval === 60 ? "oră" : "ore") : sch.interval + " minute"} (≈ ${sch.per_day} pe zi).`));
+  } else {
+    box.appendChild(el("b", "", "Publicare imediată"));
+    box.appendChild(el("div", "hint", "Produsele se publică la un minut după ce le trimiteți. Pentru publicare la ore fixe, alegeți „Programat” în Setări."));
+  }
+  if (queue.length) {
+    const row = el("div", "row");
+    const all = el("button", "btn soft", `Publică tot acum (${queue.length})`); all.onclick = publishAll;
+    row.appendChild(all); box.appendChild(row);
+  }
+}
+async function loadQueue() {
+  try {
+    const queue = await (await api("/api/queue")).json();
+    state.queue = queue;
+    $("q-count").textContent = queue.length ? queue.length + (queue.length === 1 ? " produs" : " produse") : "";
+    $("q-badge").textContent = queue.length; $("q-badge").classList.toggle("hidden", !queue.length);
+    renderPlan(queue);
+    const box = $("queue"); box.innerHTML = "";
+    if (!queue.length) {
+      const e = el("div", "empty"); e.appendChild(el("b", "", "Nimic în așteptare"));
+      e.append("Trimiteți produse în grupul privat: aici vedeți ce urmează și când se publică.");
+      box.appendChild(e); return;
+    }
+    queue.forEach((q, i) => {
+      const row = el("div", "qrow");
+      let pic;
+      if (q.media[0] === "photo") { pic = el("img"); pic.alt = ""; photo(q.id, 0, "queue").then((u) => { if (u) pic.src = u; }); }
+      else pic = el("div", "ph");
+      const info = el("button", "info");
+      info.appendChild(el("div", "t", q.title || "Fără denumire"));
+      info.appendChild(el("div", "s", [q.price_lei + " lei", q.code && "Cod " + q.code, q.topic].filter(Boolean).join(" · ")));
+      info.appendChild(el("span", "when", q.eta ? `#${q.place} · ${q.eta}` : `#${q.place}`));
+      info.onclick = () => { tap(); openEditor(q.id, "queue"); };
+      const moves = el("div", "moves");
+      const up = el("button", "", "▲"); up.setAttribute("aria-label", "Mai devreme"); up.disabled = i === 0;
+      const down = el("button", "", "▼"); down.setAttribute("aria-label", "Mai târziu"); down.disabled = i === queue.length - 1;
+      up.onclick = () => moveItem(q.id, "up"); down.onclick = () => moveItem(q.id, "down");
+      moves.append(up, down);
+      row.append(pic, info, moves); box.appendChild(row);
+    });
+  } catch (e) { toast(e.message, true); }
+}
+async function moveItem(id, where) {
+  tap();
+  try { await api(`/api/queue/${id}/move`, { method: "POST", body: JSON.stringify({ where }) }); loadQueue(); }
+  catch (e) { toast(e.message, true); }
+}
+async function publishNow() {
+  if (state.dirty) return toast("Salvați întâi modificările", true);
+  if (!(await ask("Publicăm acest produs acum?"))) return;
+  $("q-now").disabled = true;
+  try {
+    await api(`${base()}/publish`, { method: "POST" });
+    toast("Publicat ✓"); state.dirty = false; show("queue"); loadQueue(); refreshMeta(); loadPosts();
+  } catch (e) { toast(e.message, true); }
+  finally { $("q-now").disabled = false; }
+}
+async function removeFromQueue() {
+  if (!(await ask("Scoatem produsul din coadă? Nu se va mai publica."))) return;
+  try {
+    await api(base(), { method: "DELETE" });
+    state.dirty = false; toast("Scos din coadă"); show("queue"); loadQueue();
+  } catch (e) { toast(e.message, true); }
+}
+async function publishAll() {
+  if (!(await ask(`Publicăm acum toate cele ${state.queue.length} produse din coadă?`))) return;
+  try {
+    const r = await (await api("/api/queue/publish-all", { method: "POST" })).json();
+    toast(`Se publică ${r.started} produse… (câteva secunde fiecare)`);
+    setTimeout(() => { loadQueue(); refreshMeta(); loadPosts(); }, 4000);
   } catch (e) { toast(e.message, true); }
 }
 
@@ -551,7 +749,37 @@ function renderTopics() {
 function fillSettings() {
   const s = state.meta.settings;
   $("s-uah").value = s.uah_to_lei; $("s-usd").value = s.usd_to_lei; $("s-ship").value = s.shipping_lei;
-  renderExample(); renderTopics();
+  const sch = state.meta.schedule;
+  state.mode = sch.mode;
+  $("s-start").value = sch.start; $("s-end").value = sch.end;
+  $("s-interval").value = String(sch.interval);
+  if (!$("s-interval").value) { $("s-interval").add(new Option(sch.interval + " minute", String(sch.interval))); $("s-interval").value = String(sch.interval); }
+  $("s-per").value = String(sch.per_slot);
+  renderMode(); renderExample(); renderTopics();
+}
+function renderMode() {
+  document.querySelectorAll("#s-mode button").forEach((b) => b.classList.toggle("on", b.dataset.mode === state.mode));
+  $("s-sched").classList.toggle("hidden", state.mode !== "programat");
+  const box = $("s-plan"); box.innerHTML = "";
+  if (state.mode !== "programat") {
+    box.append("Fiecare produs se publică imediat după ce îl trimiteți în grupul privat.");
+    return;
+  }
+  const [sh, sm] = $("s-start").value.split(":").map(Number), [eh, em] = $("s-end").value.split(":").map(Number);
+  const interval = parseInt($("s-interval").value, 10), per = parseInt($("s-per").value, 10);
+  const minutes = (eh * 60 + em) - (sh * 60 + sm);
+  if (!(minutes >= 0)) { box.append("Ora de sfârșit trebuie să fie după ora de început."); return; }
+  const slots = Math.floor(minutes / interval) + 1;
+  box.append("Botul publică ", el("b", "", `≈ ${slots * per} produse pe zi`), `: câte ${per} la fiecare ${$("s-interval").selectedOptions[0].text}, între ${$("s-start").value} și ${$("s-end").value}. Restul așteaptă la 🕒 Programate pentru a doua zi.`);
+}
+async function saveSchedule() {
+  const body = { schedule: { mode: state.mode, start: $("s-start").value, end: $("s-end").value,
+    interval: parseInt($("s-interval").value, 10), per_slot: parseInt($("s-per").value, 10) } };
+  try {
+    state.meta = await (await api("/api/settings", { method: "PUT", body: JSON.stringify(body) })).json();
+    fillSettings(); loadQueue();
+    toast(state.mode === "programat" ? "Programul a fost salvat ✓" : "Publicare imediată ✓");
+  } catch (e) { toast(e.message, true); }
 }
 async function saveSettings() {
   const body = { uah_to_lei: $("s-uah").value, usd_to_lei: $("s-usd").value, shipping_lei: $("s-ship").value };
@@ -591,7 +819,7 @@ async function init() {
   }
   for (const t of state.meta.topics) $("f-category").add(new Option(t.name, t.key));
   fillSettings();
-  loadPosts();
+  loadPosts(); loadQueue();
 }
 
 let searchTimer;
@@ -601,6 +829,16 @@ $("back").onclick = leaveEditor;
 if (tg) tg.BackButton.onClick(leaveEditor);
 $("tab-list").onclick = () => { tap(); show("list"); };
 $("tab-settings").onclick = () => { tap(); show("settings"); };
+$("tab-queue").onclick = () => { tap(); show("queue"); loadQueue(); };
+$("disc10").onclick = () => discount(10);
+$("disc0").onclick = () => discount(0);
+$("f-old").oninput = markDirty;
+$("f-sold").onchange = () => { tap(); markDirty(); };
+$("q-now").onclick = publishNow;
+$("q-remove").onclick = removeFromQueue;
+document.querySelectorAll("#s-mode button").forEach((b) => b.onclick = () => { tap(); state.mode = b.dataset.mode; renderMode(); });
+for (const id of ["s-start", "s-end", "s-interval", "s-per"]) $(id).onchange = renderMode;
+$("save-schedule").onclick = saveSchedule;
 for (const id of ["f-title", "f-code", "f-sizes", "f-material", "f-composition", "f-measurements", "f-price"]) $(id).oninput = markDirty;
 $("f-category").onchange = () => { updateTopicHint(); markDirty(); };
 document.querySelectorAll(".step").forEach((b) => b.onclick = () => {

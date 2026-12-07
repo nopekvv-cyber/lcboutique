@@ -55,9 +55,16 @@ def _clean(text: str) -> str:
     return html.escape(sanitize(text))
 
 
-def format_post(product: Product, price_lei: int) -> str:
-    """Postarea în format HTML pentru Telegram."""
-    lines = [f"<b>{_clean(product.title)}</b>", ""]
+def format_post(product: Product, price_lei: int, old_price_lei: int | None = None, sold_out: bool = False) -> str:
+    """Postarea în format HTML pentru Telegram.
+
+    old_price_lei: prețul de dinainte de reducere (se afișează tăiat, cu 🔥).
+    sold_out: produsul nu mai e în stoc (rând „❌ STOC EPUIZAT" deasupra).
+    """
+    lines = []
+    if sold_out:
+        lines += ["❌ <b>STOC EPUIZAT</b>", ""]
+    lines += [f"<b>{_clean(product.title)}</b>", ""]
 
     if product.code.strip():
         lines.append(f"Cod/Model: {html.escape(product.code.strip())}")
@@ -72,7 +79,11 @@ def format_post(product: Product, price_lei: int) -> str:
     colors = [sanitize(c) for c in product.colors if sanitize(c)]
     if colors:
         lines.append(f"Culori: {html.escape(', '.join(colors))}")
-    lines.append(f"💰 Preț: {price_lei} lei")
+    if old_price_lei and old_price_lei > price_lei:
+        percent = round((old_price_lei - price_lei) * 100 / old_price_lei)
+        lines.append(f"💰 Preț: <s>{old_price_lei} lei</s> <b>{price_lei} lei</b> 🔥 −{percent}%")
+    else:
+        lines.append(f"💰 Preț: {price_lei} lei")
 
     measurements = [_clean(m) for m in product.measurements if sanitize(m)]
     if measurements:
@@ -115,6 +126,8 @@ def parse_post(html_text: str) -> tuple[dict, int] | None:
         if not line:
             in_measurements = False
             continue
+        if line.startswith("❌"):
+            continue  # „STOC EPUIZAT" nu e denumirea
         if not fields["title"]:
             fields["title"] = line
             continue
@@ -138,8 +151,17 @@ def parse_post(html_text: str) -> tuple[dict, int] | None:
         elif label == "Culori":
             fields["colors"] = [c.strip() for c in value.split(",") if c.strip()]
         else:
-            digits = re.sub(r"\D", "", value.split("lei")[0])
-            price = int(digits) if digits else None
+            # „980 lei" sau, la reducere, „1 100 lei 980 lei 🔥 −11%": prețul actual e ultima sumă în lei
+            amounts = re.findall(r"(\d[\d \u00a0]*)\s*lei", value)
+            price = int(re.sub(r"\D", "", amounts[-1])) if amounts else None
     if price is None or not fields["title"]:
         return None
     return fields, price
+
+
+def render_post(product: dict, price_lei: int, extra: dict | None = None) -> str:
+    """Textul unei postări salvate (produsul ca dict + reducerea / stocul din `extra`)."""
+    extra = extra or {}
+    return format_post(
+        Product(**product), price_lei, old_price_lei=extra.get("old_price"), sold_out=bool(extra.get("sold_out"))
+    )

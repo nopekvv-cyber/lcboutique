@@ -83,7 +83,9 @@ class AnalysisError(Exception):
 
 class Analyzer:
     def __init__(self, model: str, effort: str) -> None:
-        self.client = anthropic.AsyncAnthropic(api_key=clean_api_key(os.environ.get("ANTHROPIC_API_KEY")))
+        self.client = anthropic.AsyncAnthropic(
+            api_key=clean_api_key(os.environ.get("ANTHROPIC_API_KEY")), max_retries=4  # reîncearcă dacă serverele sunt aglomerate
+        )
         self.model = model
         self.effort = effort
 

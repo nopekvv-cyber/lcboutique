@@ -48,12 +48,127 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 CREATE INDEX IF NOT EXISTS posts_text_message ON posts (text_message_id);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at REAL NOT NULL,
+    position REAL NOT NULL,
+    category TEXT NOT NULL,
+    product TEXT NOT NULL,
+    price_lei INTEGER NOT NULL,
+    media TEXT NOT NULL,
+    calc TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    source_chat_id INTEGER NOT NULL DEFAULT 0,
+    source_message_id INTEGER NOT NULL DEFAULT 0,
+    extra TEXT NOT NULL DEFAULT '{}'
+);
 """
 
 _JSON_FIELDS = ("product", "message_ids", "media_group_ids", "media", "extra")
 
 
-class Storage:
+@dataclass
+class Queued:
+    """Un produs gata de publicat, care își așteaptă rândul (publicarea programată)."""
+
+    id: int
+    created_at: float
+    position: float  # ordinea în coadă (mai mic = mai devreme)
+    category: str
+    product: dict
+    price_lei: int
+    media: list[dict]
+    calc: str = ""
+    summary: str = ""
+    source_chat_id: int = 0
+    source_message_id: int = 0
+    extra: dict = field(default_factory=dict)
+
+
+_QUEUE_JSON = ("product", "media", "extra")
+
+
+class QueueMixin:
+    db: sqlite3.Connection
+
+    def enqueue(self, item: Queued) -> Queued:
+        row = dict(item.__dict__)
+        row.pop("id")
+        if not row["position"]:
+            last = self.db.execute("SELECT MAX(position) FROM queue").fetchone()[0]
+            row["position"] = (last or 0) + 1
+        item.position = row["position"]
+        for key in _QUEUE_JSON:
+            row[key] = json.dumps(row[key], ensure_ascii=False)
+        cur = self.db.execute(
+            f"INSERT INTO queue ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values())
+        )
+        self.db.commit()
+        item.id = cur.lastrowid
+        return item
+
+    def list_queue(self) -> list[Queued]:
+        return [self._queued(r) for r in self.db.execute("SELECT * FROM queue ORDER BY position, id")]
+
+    def get_queued(self, item_id: int) -> Queued | None:
+        row = self.db.execute("SELECT * FROM queue WHERE id = ?", (item_id,)).fetchone()
+        return self._queued(row) if row else None
+
+    def update_queued(self, item: Queued) -> None:
+        row = dict(item.__dict__)
+        item_id = row.pop("id")
+        for key in _QUEUE_JSON:
+            row[key] = json.dumps(row[key], ensure_ascii=False)
+        self.db.execute(f"UPDATE queue SET {', '.join(f'{k} = ?' for k in row)} WHERE id = ?", [*row.values(), item_id])
+        self.db.commit()
+
+    def delete_queued(self, item_id: int) -> None:
+        self.db.execute("DELETE FROM queue WHERE id = ?", (item_id,))
+        self.db.commit()
+
+    def queue_count(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM queue").fetchone()[0]
+
+    def move_queued(self, item_id: int, where: str) -> None:
+        """Mută un produs în coadă: „up", „down", „first" sau „last"."""
+        items = self.list_queue()
+        ids = [i.id for i in items]
+        if item_id not in ids:
+            return
+        index = ids.index(item_id)
+        ids.pop(index)
+        target = {"up": max(0, index - 1), "down": min(len(ids), index + 1), "first": 0, "last": len(ids)}[where]
+        ids.insert(target, item_id)
+        for position, qid in enumerate(ids, start=1):
+            self.db.execute("UPDATE queue SET position = ? WHERE id = ?", (position, qid))
+        self.db.commit()
+
+    def find_code(self, code: str, since: float) -> tuple[str, int, float] | None:
+        """Unde mai apare codul: („queue"|„post", id, data) — publicat după `since` sau încă în coadă."""
+        code = code.strip().lower()
+        if not code:
+            return None
+        row = self.db.execute(
+            "SELECT id, created_at FROM queue WHERE lower(trim(json_extract(product, '$.code'))) = ? LIMIT 1", (code,)
+        ).fetchone()
+        if row:
+            return "queue", row[0], row[1]
+        row = self.db.execute(
+            "SELECT id, created_at FROM posts WHERE lower(trim(json_extract(product, '$.code'))) = ? "
+            "AND created_at >= ? ORDER BY id DESC LIMIT 1",
+            (code, since),
+        ).fetchone()
+        return ("post", row[0], row[1]) if row else None
+
+    @staticmethod
+    def _queued(row: sqlite3.Row) -> Queued:
+        data = dict(row)
+        for key in _QUEUE_JSON:
+            data[key] = json.loads(data[key])
+        return Queued(**data)
+
+
+class Storage(QueueMixin):
     def __init__(self, path: Path | str) -> None:
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
