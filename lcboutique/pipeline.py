@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 
 from .config import PricingConfig
@@ -40,12 +42,53 @@ class BuildResult:
     problems: list[str] = field(default_factory=list)
 
 
+def _base_title(product: Product) -> str:
+    """Denumirea fără culoarea de la final („Rochie midi - Bej" → „Rochie midi")."""
+    title = product.title.strip()
+    for color in product.colors:
+        title = re.sub(rf"\s*[-–—,:]\s*{re.escape(color.strip())}\s*$", "", title, flags=re.I)
+    return title
+
+
+def _variant_key(product: Product) -> str:
+    """Același produs în alte culori are același cod (sau aceeași denumire fără „ - Culoare")."""
+    code = re.sub(r"\s+", "", product.code).lower()
+    return "cod:" + code if code else "titlu:" + _base_title(product).lower()
+
+
+def merge_variants(products: list[Product]) -> list[Product]:
+    """Unește variantele de culoare ale aceluiași produs într-o singură postare.
+
+    Asistentul răspunde uneori cu produsul întreg plus câte un produs pentru fiecare culoare
+    (același cod). Păstrăm varianta cea mai completă și adunăm culorile și pozele tuturor.
+    """
+    groups: dict[str, list[Product]] = {}
+    for product in products:
+        groups.setdefault(_variant_key(product), []).append(product)
+    merged = []
+    for group in groups.values():
+        if len(group) == 1:
+            merged.append(group[0])
+            continue
+        # cea mai completă: cele mai multe culori, apoi cele mai multe poze, apoi titlul cel mai scurt
+        main = max(group, key=lambda p: (len(p.colors), len(p.photo_indices), -len(p.title)))
+        colors = list(dict.fromkeys(c.strip() for p in group for c in p.colors if c.strip()))
+        photos = sorted(set(i for p in group for i in p.photo_indices))
+        prices = main.prices or next((p.prices for p in group if p.prices), [])
+        merged.append(
+            main.model_copy(
+                update={"title": _base_title(main), "colors": colors, "photo_indices": photos, "prices": prices}
+            )
+        )
+    return merged
+
+
 def build_posts(
     analysis: Analysis, photos: list[Media], videos: list[Media], cfg: PricingConfig, source_text: str = ""
 ) -> BuildResult:
     """Transformă analiza lui Claude în postări; produsele fără preț sunt raportate, nu publicate."""
     result = BuildResult()
-    products = analysis.products
+    products = merge_variants(analysis.products)
     if not products:
         result.problems.append("nu am identificat niciun produs în postare")
     single = len(products) == 1

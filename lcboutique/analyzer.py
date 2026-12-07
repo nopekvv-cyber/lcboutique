@@ -23,7 +23,8 @@ Proprietara a aprobat deja produsul; tu extragi datele pentru postarea de vânza
 Reguli:
 1. Identifică fiecare produs distinct. Dacă postarea conține mai multe produse (coduri diferite),
    returnează câte un element pentru fiecare și nu amesteca datele între ele. Variantele de culoare
-   ale aceluiași cod sunt UN singur produs cu mai multe culori.
+   ale aceluiași cod sunt UN singur produs cu mai multe culori: NU face un element separat pentru
+   fiecare culoare și NU repeta produsul (nici întreg, nici pe culori). Același cod = un singur element.
 2. `code`: codul/modelul/articolul EXACT, copiat caracter cu caracter. Poate apărea în multe forme:
    „арт. 1234", „артикул: K-15", „модель 520", „код 77", „№ 305", „#2231", „Art. 45", sau doar un număr/
    cuvânt de cod la începutul textului (ex. „1452 🔥"). Nu îl traduce, nu îl modifica. Nu confunda codul

@@ -194,3 +194,38 @@ def test_order_line_is_instagram_link():
     finally:
         set_instagram_url("")
     assert 'href="https://www.instagram.com/_lcboutique"' in format_post(product(), 650)
+
+
+def test_color_variants_of_same_code_become_one_post():
+    photos = [Media("photo", f"p{i}") for i in range(6)]
+    analysis = Analysis(
+        products=[
+            product(title="Longsleeve în stil asiatic", code="905", colors=["negru", "lapte"], photo_indices=[0, 1, 2, 3, 4, 5]),
+            product(title="Longsleeve în stil asiatic - Negru", code="905", colors=["negru"], photo_indices=[3, 4, 5]),
+            product(title="Longsleeve în stil asiatic - Lapte", code=" 905", colors=["lapte"], photo_indices=[0, 1, 2]),
+        ],
+        notes="",
+    )
+    res = build_posts(analysis, photos, [], CFG)
+    assert len(res.posts) == 1
+    post = res.posts[0]
+    assert "<b>Longsleeve în stil asiatic</b>" in post.text and "Culori: negru, lapte" in post.text
+    assert post.media == photos  # un singur produs → toate pozele
+
+
+def test_variants_without_code_merge_by_title():
+    analysis = Analysis(
+        products=[
+            product(title="Rochie midi - Negru", code="", colors=["negru"], photo_indices=[0]),
+            product(title="Rochie midi - Bej", code="", colors=["bej"], photo_indices=[1]),
+        ],
+        notes="",
+    )
+    res = build_posts(analysis, [Media("photo", "a"), Media("photo", "b")], [], CFG)
+    assert len(res.posts) == 1 and "Culori: negru, bej" in res.posts[0].text
+    assert "<b>Rochie midi</b>" in res.posts[0].text
+
+
+def test_different_codes_stay_separate():
+    analysis = Analysis(products=[product(code="A1", photo_indices=[0]), product(code="B2", photo_indices=[1])], notes="")
+    assert len(build_posts(analysis, [Media("photo", "a"), Media("photo", "b")], [], CFG).posts) == 2
