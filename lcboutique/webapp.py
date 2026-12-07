@@ -21,7 +21,7 @@ from aiohttp import web
 
 from .formatter import CAPTION_LIMIT, render_post, visible_length
 from .models import TOPICS, Category
-from .schedule import TZ, Schedule, human_time
+from .schedule import MAX_PER_SLOT, TZ, Schedule, human_time
 
 if TYPE_CHECKING:
     from .bot import LCBoutiqueBot
@@ -123,7 +123,7 @@ class WebApp:
                     "usd_to_lei": pricing.usd_to_lei,
                     "shipping_lei": pricing.shipping_lei,
                 },
-                "schedule": {**self.bot.schedule.__dict__, "per_day": self.bot.schedule.per_day},
+                "schedule": self.bot.schedule.as_dict(),
                 "queue": self.bot.storage.queue_count(),
             }
         )
@@ -325,27 +325,21 @@ class WebApp:
             if "schedule" in body:
                 await self._save_schedule(body["schedule"])
         except (ValueError, TypeError, KeyError):
-            return web.json_response({"error": "Verificați valorile: orele ca 09:00, intervalul în minute."}, status=400)
+            return web.json_response(
+                {"error": f"Verificați orele (ex. 13:00) și numerele (1–{MAX_PER_SLOT} produse la o oră)."}, status=400
+            )
         return await self.meta(request)
 
     async def _save_schedule(self, data: dict) -> None:
         old = self.bot.schedule
-        new = Schedule(
-            mode="programat" if data.get("mode") == "programat" else "imediat",
-            start=_check_time(data.get("start", old.start)),
-            end=_check_time(data.get("end", old.end)),
-            interval=int(data.get("interval", old.interval)),
-            per_slot=int(data.get("per_slot", old.per_slot)),
-        )
-        if not 5 <= new.interval <= 24 * 60 or not 1 <= new.per_slot <= 10 or new.end < new.start:
-            raise ValueError
+        new = Schedule.make(data.get("mode", old.mode), data.get("slots") or old.slots)
         for key, value in new.to_settings().items():
             self.bot.storage.set_setting(key, value)
         if new.scheduled:
             # următoarea publicare e la următoarea oră din program, nu imediat
             latest = new.latest_slot(datetime.now(TZ))
             if latest:
-                self.bot.storage.set_setting("last_slot", latest.isoformat())
+                self.bot.storage.set_setting("last_slot", latest[0].isoformat())
         elif old.scheduled:
             self.bot._schedule_publish()  # trecut pe „imediat": publicăm ce e în coadă
 
@@ -403,13 +397,6 @@ class WebApp:
             "sold_out": bool(post.extra.get("sold_out")),
             "queued": False,
         }
-
-
-def _check_time(value: str) -> str:
-    hours, minutes = str(value).strip().split(":")
-    if not (0 <= int(hours) <= 23 and 0 <= int(minutes) <= 59):
-        raise ValueError
-    return f"{int(hours):02d}:{int(minutes):02d}"
 
 
 async def start_webapp(bot: "LCBoutiqueBot", port: int) -> web.AppRunner:

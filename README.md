@@ -32,7 +32,8 @@ Culori: marsala, negru, roșu, roz
 Puteți trimite oricâte produse odată în grupul privat. Botul le procesează imediat și le pune în **coadă**
 (🕒 Programate în mini-aplicație), apoi le publică:
 - **Imediat** (implicit): la un minut după ce ați terminat de trimis, grupate pe topicuri;
-- **Programat**: între orele alese (ex. 09:00–21:00), câte N produse la fiecare X minute, ora Chișinăului.
+- **Programat**: la orele alese, fiecare cu numărul ei de produse (ex. 10:00 → 3, 13:00 → 10, 18:00 → 5),
+  ora Chișinăului. Ce nu încape într-o zi se publică a doua zi.
 
 În 🕒 Programate vedeți ordinea și ora la care se publică fiecare produs, le puteți muta mai devreme / mai târziu,
 edita (preț, culori, reducere…) înainte de publicare, publica imediat sau scoate din coadă. Coada se păstrează și

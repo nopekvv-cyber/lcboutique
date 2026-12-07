@@ -41,10 +41,11 @@
   .hidden { display: none !important; }
 
   /* ---------- antet ---------- */
-  .top { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: 14px 16px 10px; }
+  .top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); padding: 14px 16px 10px; }
   .brand { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
   .brand h1 { margin: 0; font: 600 26px/1.1 Georgia, "Times New Roman", serif; letter-spacing: .3px; }
-  .brand h1 span { color: var(--rose); }
+  .brand h1 span { color: var(--rose); font-style: italic; }
   .brand .count { color: var(--hint); font-size: 15px; }
   .search { position: relative; }
   .search input { padding-left: 44px; border-radius: 16px; background: var(--card); border-color: transparent; box-shadow: var(--shadow); }
@@ -60,7 +61,9 @@
   main { padding: 6px 16px calc(96px + var(--safe-bottom)); }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .item { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
-    border: 0; padding: 0; text-align: left; display: flex; flex-direction: column; }
+    border: 0; padding: 0; text-align: left; display: flex; flex-direction: column; transition: transform .15s ease; }
+  .item:active, .qrow:active, .chip:active, .step:active { transform: scale(.97); }
+  .item .pic img { transition: opacity .3s; }
   .item .pic { position: relative; aspect-ratio: 4 / 5; background: var(--rose-soft); }
   .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .pill { position: absolute; left: 8px; bottom: 8px; background: rgba(255, 255, 255, .94); color: #1d1a1c;
@@ -116,7 +119,7 @@
   .note { background: var(--rose-soft); border-radius: 14px; padding: 12px 14px; font-size: 15px; margin-top: 12px; }
 
   /* previzualizare ca în Telegram */
-  .bubble { background: var(--bg); border-radius: 16px; overflow: hidden; }
+  .bubble { background: var(--bg); border-radius: 16px 16px 16px 4px; overflow: hidden; border: 1px solid var(--line); }
   .bubble img { width: 100%; max-height: 220px; object-fit: cover; display: block; }
   .bubble .txt { padding: 10px 14px 12px; white-space: pre-wrap; font-size: 15px; line-height: 1.45; }
   .bubble .txt b { font-weight: 700; }
@@ -136,7 +139,10 @@
     background: var(--card); box-shadow: 0 -4px 20px rgba(0, 0, 0, .08); transform: translateY(110%); transition: transform .25s; }
   .savebar.on { transform: none; }
   .btn { display: block; width: 100%; border: 0; border-radius: 16px; padding: 16px; font-weight: 700; font-size: 17px;
-    background: var(--rose); color: var(--rose-text); }
+    background: var(--rose); color: var(--rose-text); box-shadow: 0 6px 18px color-mix(in srgb, var(--rose) 30%, transparent);
+    transition: transform .15s ease; }
+  .btn:active { transform: scale(.98); }
+  .btn.soft { box-shadow: none; }
   .btn:disabled { opacity: .55; }
 
   /* ---------- setări ---------- */
@@ -150,10 +156,13 @@
   /* ---------- meniu jos ---------- */
   .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; background: var(--card);
     border-top: 1px solid var(--line); padding-bottom: var(--safe-bottom); }
-  .tabbar button { flex: 1; border: 0; background: none; padding: 9px 0 10px; color: var(--hint); font-size: 13px; font-weight: 600; }
-  .tabbar button .i { display: block; font-size: 22px; line-height: 1.2; filter: grayscale(1); opacity: .7; }
+  .tabbar button { flex: 1; border: 0; background: none; padding: 8px 0 9px; color: var(--hint); font-size: 12px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; letter-spacing: .2px; }
+  .tabbar .i { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar .ib { position: relative; display: block; height: 26px; }
+  .tabbar .ib .badge { position: absolute; top: -4px; left: 18px; margin: 0; }
   .tabbar button.on { color: var(--rose); }
-  .tabbar button.on .i { filter: none; opacity: 1; }
+  .tabbar button.on .i { stroke-width: 2.2; }
 
   /* coada de publicare */
   .plan { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); margin-bottom: 12px; }
@@ -167,13 +176,27 @@
   .qrow .info { flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; }
   .qrow .t { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .qrow .s { color: var(--hint); font-size: 13px; margin-top: 2px; }
-  .qrow .when { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--rose);
+  .qrow .when { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--rose);
     background: var(--rose-soft); border-radius: 999px; padding: 3px 10px; }
+  .qrow { transition: transform .15s ease; }
+  .plan { background: linear-gradient(135deg, var(--rose-soft), var(--card) 70%); }
   .qrow .moves { display: flex; flex-direction: column; gap: 6px; }
   .qrow .moves button { width: 40px; height: 36px; border: 0; border-radius: 10px; background: var(--rose-soft); color: var(--rose); font-size: 16px; }
   .qrow .moves button:disabled { opacity: .3; }
   .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--rose); color: var(--rose-text);
-    font-size: 11px; line-height: 18px; margin-left: 2px; vertical-align: 2px; }
+    font-size: 11px; line-height: 18px; font-weight: 800; box-shadow: 0 0 0 2px var(--card); }
+
+  /* orele programului */
+  .slots { display: grid; gap: 8px; }
+  .slot { display: flex; align-items: center; gap: 8px; background: var(--bg); border-radius: 14px; padding: 8px; min-width: 0; }
+  .slot input[type=time] { width: auto; flex: 1; min-width: 0; font-weight: 700; padding: 10px 10px; }
+  .slot .arrow { color: var(--hint); flex: none; }
+  .slot .cnt { display: flex; align-items: center; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; flex: none; }
+  .slot .cnt button { border: 0; background: none; width: 34px; height: 40px; color: var(--rose); font-size: 20px; font-weight: 700; padding: 0; }
+  .slot .cnt span { min-width: 26px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .slot .del { border: 0; background: none; color: var(--hint); width: 30px; height: 40px; font-size: 20px; flex: none; padding: 0; }
+  .add-slot { margin-top: 10px; width: 100%; border: 1.5px dashed var(--rose); background: none; color: var(--rose);
+    border-radius: 14px; padding: 12px; font-weight: 700; }
 
   /* reducere și stoc */
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
@@ -321,17 +344,9 @@
       <h3>Când se publică</h3>
       <div class="seg" id="s-mode"><button data-mode="imediat">Imediat</button><button data-mode="programat">Programat</button></div>
       <div id="s-sched">
-        <div class="two" style="margin-top:14px">
-          <div class="field"><label for="s-start">De la ora</label><input id="s-start" type="time"></div>
-          <div class="field"><label for="s-end">Până la ora</label><input id="s-end" type="time"></div>
-        </div>
-        <div class="two" style="margin-top:12px">
-          <div class="field"><label for="s-interval">La fiecare</label><select id="s-interval">
-            <option value="15">15 minute</option><option value="30">30 minute</option><option value="45">45 minute</option>
-            <option value="60">1 oră</option><option value="90">1,5 ore</option><option value="120">2 ore</option><option value="180">3 ore</option></select></div>
-          <div class="field"><label for="s-per">Câte produse odată</label><select id="s-per">
-            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
-        </div>
+        <div class="hint" style="margin:14px 2px 8px">Ora → câte produse se publică atunci:</div>
+        <div class="slots" id="slots"></div>
+        <button class="add-slot" id="add-slot">+ Adaugă o oră</button>
       </div>
       <div class="example" id="s-plan"></div>
       <button class="btn" id="save-schedule" style="margin-top:14px">Salvează programul</button>
@@ -360,9 +375,9 @@
 </section>
 
 <nav class="tabbar" id="tabbar">
-  <button id="tab-list" class="on"><span class="i">🛍️</span>Produse</button>
-  <button id="tab-queue"><span class="i">🕒</span>Programate<span class="badge hidden" id="q-badge"></span></button>
-  <button id="tab-settings"><span class="i">⚙️</span>Setări</button>
+  <button id="tab-list" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Produse</button>
+  <button id="tab-queue"><span class="ib"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="badge hidden" id="q-badge"></span></span>Programate</button>
+  <button id="tab-settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setări</button>
 </nav>
 <div class="toast" id="toast"></div>
 
@@ -370,7 +385,7 @@
 const tg = window.Telegram && window.Telegram.WebApp;
 const $ = (id) => document.getElementById(id);
 const PAGE = 50;
-const state = { meta: null, posts: [], offset: 0, filter: "", post: null, kind: "posts", back: "list", colors: [], dirty: false, photos: {}, mode: "imediat" };
+const state = { meta: null, posts: [], offset: 0, filter: "", post: null, kind: "posts", back: "list", colors: [], dirty: false, photos: {}, mode: "imediat", slots: [] };
 const base = () => `/api/${state.kind}/${state.post.id}`;
 
 if (tg) {
@@ -656,7 +671,7 @@ function renderPlan(queue) {
   const sch = state.meta.schedule;
   if (sch.mode === "programat") {
     box.appendChild(el("b", "", queue.length ? `Următoarea publicare: ${queue[0].eta || "—"}` : "Coada e goală"));
-    box.appendChild(el("div", "hint", `Program: ${sch.start}–${sch.end}, câte ${sch.per_slot} la fiecare ${sch.interval >= 60 ? (sch.interval / 60).toString().replace(".", ",") + " " + (sch.interval === 60 ? "oră" : "ore") : sch.interval + " minute"} (≈ ${sch.per_day} pe zi).`));
+    box.appendChild(el("div", "hint", "Program: " + sch.slots.map((x) => `${x.time} → ${x.count}`).join(" · ") + ` (${sch.per_day} pe zi).`));
   } else {
     box.appendChild(el("b", "", "Publicare imediată"));
     box.appendChild(el("div", "hint", "Produsele se publică la un minut după ce le trimiteți. Pentru publicare la ore fixe, alegeți „Programat” în Setări."));
@@ -751,11 +766,35 @@ function fillSettings() {
   $("s-uah").value = s.uah_to_lei; $("s-usd").value = s.usd_to_lei; $("s-ship").value = s.shipping_lei;
   const sch = state.meta.schedule;
   state.mode = sch.mode;
-  $("s-start").value = sch.start; $("s-end").value = sch.end;
-  $("s-interval").value = String(sch.interval);
-  if (!$("s-interval").value) { $("s-interval").add(new Option(sch.interval + " minute", String(sch.interval))); $("s-interval").value = String(sch.interval); }
-  $("s-per").value = String(sch.per_slot);
-  renderMode(); renderExample(); renderTopics();
+  state.slots = sch.slots.map((x) => ({ ...x }));
+  renderSlots(); renderMode(); renderExample(); renderTopics();
+}
+function renderSlots() {
+  const box = $("slots"); box.innerHTML = "";
+  state.slots.forEach((slot, i) => {
+    const row = el("div", "slot");
+    const time = el("input"); time.type = "time"; time.value = slot.time; time.id = "slot-time-" + i;
+    time.setAttribute("aria-label", "Ora");
+    time.onchange = () => { slot.time = time.value; renderMode(); };
+    const cnt = el("div", "cnt");
+    const minus = el("button", "", "−"), plus = el("button", "", "+"), num = el("span", "", slot.count);
+    minus.setAttribute("aria-label", "Mai puține"); plus.setAttribute("aria-label", "Mai multe");
+    minus.onclick = () => { tap(); slot.count = Math.max(1, slot.count - 1); num.textContent = slot.count; renderMode(); };
+    plus.onclick = () => { tap(); slot.count = Math.min(50, slot.count + 1); num.textContent = slot.count; renderMode(); };
+    cnt.append(minus, num, plus);
+    const del = el("button", "del", "×"); del.setAttribute("aria-label", "Șterge ora");
+    del.disabled = state.slots.length === 1;
+    del.onclick = () => { tap(); state.slots.splice(i, 1); renderSlots(); renderMode(); };
+    row.append(time, el("span", "arrow", "→"), cnt, del);
+    box.appendChild(row);
+  });
+}
+function addSlot() {
+  tap();
+  const last = state.slots[state.slots.length - 1];
+  const hour = last ? Math.min(23, parseInt(last.time, 10) + 2) : 12;
+  state.slots.push({ time: String(hour).padStart(2, "0") + ":00", count: last ? last.count : 3 });
+  renderSlots(); renderMode();
 }
 function renderMode() {
   document.querySelectorAll("#s-mode button").forEach((b) => b.classList.toggle("on", b.dataset.mode === state.mode));
@@ -765,16 +804,14 @@ function renderMode() {
     box.append("Fiecare produs se publică imediat după ce îl trimiteți în grupul privat.");
     return;
   }
-  const [sh, sm] = $("s-start").value.split(":").map(Number), [eh, em] = $("s-end").value.split(":").map(Number);
-  const interval = parseInt($("s-interval").value, 10), per = parseInt($("s-per").value, 10);
-  const minutes = (eh * 60 + em) - (sh * 60 + sm);
-  if (!(minutes >= 0)) { box.append("Ora de sfârșit trebuie să fie după ora de început."); return; }
-  const slots = Math.floor(minutes / interval) + 1;
-  box.append("Botul publică ", el("b", "", `≈ ${slots * per} produse pe zi`), `: câte ${per} la fiecare ${$("s-interval").selectedOptions[0].text}, între ${$("s-start").value} și ${$("s-end").value}. Restul așteaptă la 🕒 Programate pentru a doua zi.`);
+  const valid = state.slots.filter((x) => /^\d\d:\d\d$/.test(x.time)).sort((a, b) => a.time.localeCompare(b.time));
+  const total = valid.reduce((n, x) => n + x.count, 0);
+  box.append("Botul publică ", el("b", "", `${total} produse pe zi`), ": " + valid.map((x) => `la ${x.time} → ${x.count}`).join(", ") +
+    ". Ce nu încape așteaptă la „Programate” pentru a doua zi.");
 }
 async function saveSchedule() {
-  const body = { schedule: { mode: state.mode, start: $("s-start").value, end: $("s-end").value,
-    interval: parseInt($("s-interval").value, 10), per_slot: parseInt($("s-per").value, 10) } };
+  if (state.slots.some((x) => !/^\d\d:\d\d$/.test(x.time))) return toast("Alegeți ora la fiecare rând", true);
+  const body = { schedule: { mode: state.mode, slots: state.slots } };
   try {
     state.meta = await (await api("/api/settings", { method: "PUT", body: JSON.stringify(body) })).json();
     fillSettings(); loadQueue();
@@ -837,7 +874,7 @@ $("f-sold").onchange = () => { tap(); markDirty(); };
 $("q-now").onclick = publishNow;
 $("q-remove").onclick = removeFromQueue;
 document.querySelectorAll("#s-mode button").forEach((b) => b.onclick = () => { tap(); state.mode = b.dataset.mode; renderMode(); });
-for (const id of ["s-start", "s-end", "s-interval", "s-per"]) $(id).onchange = renderMode;
+$("add-slot").onclick = addSlot;
 $("save-schedule").onclick = saveSchedule;
 for (const id of ["f-title", "f-code", "f-sizes", "f-material", "f-composition", "f-measurements", "f-price"]) $(id).oninput = markDirty;
 $("f-category").onchange = () => { updateTopicHint(); markDirty(); };

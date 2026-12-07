@@ -61,8 +61,8 @@ async def run_checks(bot: "LCBoutiqueBot") -> list[tuple[bool, str]]:
     schedule = bot.schedule
     queued = bot.storage.queue_count()
     if schedule.scheduled:
-        results.append((True, f"Publicare programată: {schedule.start}–{schedule.end}, ≈ {schedule.per_day} produse pe zi. "
-                              f"În coadă: {queued}."))
+        hours = ", ".join(f"{t} → {c}" for t, c in schedule.slots)
+        results.append((True, f"Publicare programată: {hours} ({schedule.per_day} pe zi). În coadă: {queued}."))
     else:
         results.append((True, f"Publicare imediată. În coadă: {queued}."))
 

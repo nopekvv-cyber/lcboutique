@@ -63,25 +63,35 @@ def ready(code="R-1", title="Rochie midi", category="rochite"):
                      product=product, price_lei=650, calc="calc", source_chat_id=-100, source_message_id=1)
 
 
-def scheduled(bot, **kw):
-    for key, value in Schedule(mode="programat", **kw).to_settings().items():
+def scheduled(bot, slots):
+    for key, value in Schedule.make("programat", slots).to_settings().items():
         bot.storage.set_setting(key, value)
 
 
 # ---------- programul ----------
 
-def test_schedule_slots_and_estimates():
-    s = Schedule(mode="programat", start="09:00", end="12:00", interval=60, per_slot=2)
-    now = datetime(2026, 12, 7, 10, 30, tzinfo=TZ)
+def test_schedule_custom_hours_and_counts():
+    s = Schedule.make("programat", [{"time": "18:00", "count": 2}, ("13:00", 10), ("9:30", 1)])
+    assert s.slots == (("09:30", 1), ("13:00", 10), ("18:00", 2)) and s.per_day == 13
+    now = datetime(2026, 12, 7, 14, 0, tzinfo=TZ)
     times = [t.strftime("%d %H:%M") for t in s.estimate(5, now)]
-    assert times == ["07 11:00", "07 11:00", "07 12:00", "07 12:00", "08 09:00"]
-    assert s.latest_slot(now).strftime("%H:%M") == "10:00"
-    assert s.latest_slot(datetime(2026, 12, 7, 8, 0, tzinfo=TZ)).strftime("%d %H:%M") == "06 12:00"
-    assert s.per_day == 8
+    assert times == ["07 18:00", "07 18:00", "08 09:30", "08 13:00", "08 13:00"]
+    assert s.latest_slot(now) == (datetime(2026, 12, 7, 13, 0, tzinfo=TZ), 10)
+    assert s.latest_slot(datetime(2026, 12, 7, 8, 0, tzinfo=TZ))[0].strftime("%d %H:%M") == "06 18:00"
+
+
+def test_same_hour_twice_adds_up_and_bad_values_are_refused():
+    assert Schedule.make("programat", [("13:00", 4), ("13:00", 6)]).slots == (("13:00", 10),)
+    for bad in ([("25:00", 1)], [("13:00", 0)], [("13:00", 999)], []):
+        try:
+            Schedule.make("programat", bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
 
 
 def test_invalid_saved_schedule_falls_back_to_default():
-    assert Schedule.from_settings({"schedule_mode": "programat", "schedule_interval": "x"}) == Schedule()
+    assert Schedule.from_settings({"schedule_mode": "programat", "schedule_slots": "x"}).slots == Schedule().slots
 
 
 # ---------- coada ----------
@@ -102,7 +112,7 @@ def test_immediate_mode_publishes_queue_grouped_by_topic():
 
 def test_scheduled_mode_waits_for_slot_and_publishes_per_slot():
     bot = make_bot()
-    scheduled(bot, start="09:00", end="21:00", interval=60, per_slot=2)
+    scheduled(bot, [("10:00", 1), ("11:00", 2), ("12:00", 5)])
 
     async def run():
         for code in ("A", "B", "C"):
@@ -125,7 +135,7 @@ def test_scheduled_mode_waits_for_slot_and_publishes_per_slot():
 
 def test_no_publishing_outside_hours_after_restart():
     bot = make_bot()
-    scheduled(bot, start="09:00", end="10:00", interval=60, per_slot=1)
+    scheduled(bot, [("09:00", 1), ("10:00", 1)])
 
     async def run():
         await bot._enqueue(ready("A"))
@@ -184,7 +194,7 @@ async def call(bot, method, path, body=None):
 
 def test_queue_api_list_edit_move_publish_delete():
     bot = make_bot()
-    scheduled(bot, start="00:00", end="23:59", interval=60, per_slot=1)
+    scheduled(bot, [(f"{h:02d}:00", 1) for h in range(24)])
 
     async def run():
         for code in ("A", "B", "C"):
@@ -240,13 +250,15 @@ def test_post_discount_and_sold_out_edit_telegram():
 
 def test_schedule_settings_saved_and_validated():
     bot = make_bot()
-    body = {"schedule": {"mode": "programat", "start": "10:00", "end": "20:00", "interval": 120, "per_slot": 3}}
-    status, meta = asyncio.run(call(bot, "PUT", "/api/settings", body))
-    assert status == 200 and meta["schedule"]["mode"] == "programat" and meta["schedule"]["per_day"] == 18
-    assert bot.storage.get_settings().get("last_slot") or datetime.now(TZ).hour < 10
-    bad = {"schedule": {"mode": "programat", "start": "21:00", "end": "09:00", "interval": 60, "per_slot": 1}}
+    slots = [{"time": "13:00", "count": 10}, {"time": "18:00", "count": 5}]
+    status, meta = asyncio.run(call(bot, "PUT", "/api/settings", {"schedule": {"mode": "programat", "slots": slots}}))
+    assert status == 200 and meta["schedule"]["mode"] == "programat" and meta["schedule"]["per_day"] == 15
+    assert meta["schedule"]["slots"] == slots
+    assert bot.storage.get_settings().get("last_slot") or datetime.now(TZ).hour < 13
+    bad = {"schedule": {"mode": "programat", "slots": [{"time": "25:00", "count": 3}]}}
     assert asyncio.run(call(bot, "PUT", "/api/settings", bad))[0] == 400
-    assert asyncio.run(call(bot, "PUT", "/api/settings", {"schedule": {"start": "25:00"}}))[0] == 400
+    zero = {"schedule": {"mode": "programat", "slots": [{"time": "10:00", "count": 0}]}}
+    assert asyncio.run(call(bot, "PUT", "/api/settings", zero))[0] == 400
 
 
 def test_meta_reports_queue_and_schedule():

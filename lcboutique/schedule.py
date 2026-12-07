@@ -1,99 +1,100 @@
-"""Programarea publicării: în ce ore și câte produse se publică din coadă.
+"""Programarea publicării: la ce ore și câte produse se publică din coadă.
 
-Setările se schimbă din mini-aplicație și se țin în baza de date:
+Proprietara alege din mini-aplicație o listă de ore, fiecare cu numărul de produse
+(ex. 10:00 → 3, 13:00 → 10, 18:00 → 5), ora Chișinăului. Setările stau în baza de date:
 - mode: „imediat" (se publică imediat după procesare) sau „programat";
-- start / end: ora primei și a ultimei publicări din zi (ex. 09:00 – 21:00), ora Chișinăului;
-- interval: minute între publicări (ex. 60);
-- per_slot: câte produse se publică odată (ex. 1).
+- slots: orele zilei și câte produse se publică la fiecare.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Chisinau")
 DAY_NAMES = ["luni", "marți", "miercuri", "joi", "vineri", "sâmbătă", "duminică"]
+DEFAULT_SLOTS = (("10:00", 3), ("13:00", 5), ("18:00", 5))
+MAX_SLOTS = 24
+MAX_PER_SLOT = 50
 
 
 @dataclass(frozen=True)
 class Schedule:
     mode: str = "imediat"
-    start: str = "09:00"
-    end: str = "21:00"
-    interval: int = 60
-    per_slot: int = 1
+    slots: tuple[tuple[str, int], ...] = DEFAULT_SLOTS  # (ora „HH:MM", câte produse), sortate după oră
 
     @property
     def scheduled(self) -> bool:
         return self.mode == "programat"
 
     @classmethod
+    def make(cls, mode: str, slots) -> "Schedule":
+        """Program validat; ValueError dacă orele sau numerele nu sunt bune."""
+        clean: dict[str, int] = {}
+        for item in slots:
+            hour, count = (item["time"], item["count"]) if isinstance(item, dict) else item
+            count = int(count)
+            if not 1 <= count <= MAX_PER_SLOT:
+                raise ValueError("count")
+            key = _hhmm(hour)
+            clean[key] = clean.get(key, 0) + count  # aceeași oră de două ori: se adună
+        if not clean or len(clean) > MAX_SLOTS:
+            raise ValueError("slots")
+        return cls(mode="programat" if mode == "programat" else "imediat", slots=tuple(sorted(clean.items())))
+
+    @classmethod
     def from_settings(cls, saved: dict[str, str]) -> "Schedule":
-        default = cls()
         try:
-            schedule = cls(
-                mode="programat" if saved.get("schedule_mode") == "programat" else "imediat",
-                start=_hhmm(saved.get("schedule_start", default.start)),
-                end=_hhmm(saved.get("schedule_end", default.end)),
-                interval=max(5, min(24 * 60, int(saved.get("schedule_interval", default.interval)))),
-                per_slot=max(1, min(10, int(saved.get("schedule_per_slot", default.per_slot)))),
-            )
-        except ValueError:
-            return default
-        return schedule
+            slots = json.loads(saved["schedule_slots"]) if "schedule_slots" in saved else DEFAULT_SLOTS
+            return cls.make(saved.get("schedule_mode", "imediat"), slots)
+        except (ValueError, TypeError, KeyError):
+            return cls(mode="programat" if saved.get("schedule_mode") == "programat" else "imediat")
 
     def to_settings(self) -> dict[str, str]:
-        return {
-            "schedule_mode": self.mode,
-            "schedule_start": self.start,
-            "schedule_end": self.end,
-            "schedule_interval": str(self.interval),
-            "schedule_per_slot": str(self.per_slot),
-        }
+        return {"schedule_mode": self.mode, "schedule_slots": json.dumps([list(s) for s in self.slots])}
 
-    def day_slots(self, day) -> list[datetime]:
-        """Orele de publicare dintr-o zi (date), în ora Chișinăului."""
-        start = datetime.combine(day, _time(self.start), TZ)
-        end = datetime.combine(day, _time(self.end), TZ)
-        if end < start:  # ex. 22:00 – 02:00 nu e permis; publicăm doar la start
-            end = start
-        slots, current = [], start
-        while current <= end:
-            slots.append(current)
-            current += timedelta(minutes=self.interval)
-        return slots
+    def as_dict(self) -> dict:
+        return {"mode": self.mode, "slots": [{"time": t, "count": c} for t, c in self.slots], "per_day": self.per_day}
 
-    def slots_after(self, after: datetime, count: int) -> list[datetime]:
-        """Primele `count` ore de publicare strict după `after`."""
+    @property
+    def per_day(self) -> int:
+        return sum(count for _, count in self.slots)
+
+    def day_slots(self, day) -> list[tuple[datetime, int]]:
+        """Orele de publicare dintr-o zi (date), cu câte produse la fiecare."""
+        return [(datetime.combine(day, _time(t), TZ), count) for t, count in self.slots]
+
+    def slots_after(self, after: datetime, days: int = 400):
+        """Orele de publicare strict după `after`, în ordine (generator)."""
         after = after.astimezone(TZ)
-        result: list[datetime] = []
         day = after.date()
-        for _ in range(400):  # cel mult ~1 an înainte
-            result += [s for s in self.day_slots(day) if s > after]
-            if len(result) >= count:
-                return result[:count]
+        for _ in range(days):
+            for when, count in self.day_slots(day):
+                if when > after:
+                    yield when, count
             day += timedelta(days=1)
-        return result
 
-    def latest_slot(self, now: datetime) -> datetime | None:
-        """Cea mai recentă oră de publicare ≤ now (azi sau ieri)."""
+    def latest_slot(self, now: datetime) -> tuple[datetime, int] | None:
+        """Cea mai recentă oră de publicare ≤ now (azi sau ieri), cu numărul ei de produse."""
         now = now.astimezone(TZ)
         for day in (now.date(), now.date() - timedelta(days=1)):
-            past = [s for s in self.day_slots(day) if s <= now]
+            past = [s for s in self.day_slots(day) if s[0] <= now]
             if past:
                 return past[-1]
         return None
 
-    @property
-    def per_day(self) -> int:
-        return len(self.day_slots(datetime.now(TZ).date())) * self.per_slot
-
     def estimate(self, queue_length: int, now: datetime) -> list[datetime]:
         """Când se publică fiecare produs din coadă (în ordinea cozii)."""
-        slots = self.slots_after(now, -(-queue_length // self.per_slot)) if queue_length else []
-        return [slots[i // self.per_slot] for i in range(queue_length) if i // self.per_slot < len(slots)]
+        times: list[datetime] = []
+        if not queue_length:
+            return times
+        for when, count in self.slots_after(now):
+            times += [when] * count
+            if len(times) >= queue_length:
+                break
+        return times[:queue_length]
 
 
 def human_time(when: datetime, now: datetime) -> str:
@@ -110,4 +111,7 @@ def _hhmm(value: str) -> str:
 
 def _time(value: str) -> time:
     hours, minutes = str(value).strip().split(":")
-    return time(int(hours), int(minutes))
+    hours, minutes = int(hours), int(minutes)
+    if not (0 <= hours <= 23 and 0 <= minutes <= 59):
+        raise ValueError("time")
+    return time(hours, minutes)

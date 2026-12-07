@@ -644,14 +644,15 @@ class LCBoutiqueBot:
         schedule = self.schedule
         if not schedule.scheduled:
             return
-        slot = schedule.latest_slot(now)
-        if slot is None:
+        latest = schedule.latest_slot(now)
+        if latest is None:
             return
+        slot, count = latest
         last = self.storage.get_settings().get("last_slot")
         self.storage.set_setting("last_slot", slot.isoformat())
         if last is None or datetime.fromisoformat(last) >= slot:
             return  # prima pornire sau ora asta a fost deja făcută (nu recuperăm orele pierdute)
-        await self.publish_items(self.storage.list_queue()[: schedule.per_slot])
+        await self.publish_items(self.storage.list_queue()[:count])
 
     async def publish_items(self, items: list[Queued]) -> int:
         """Publică produsele din coadă, pe rând. Întoarce câte au reușit."""
