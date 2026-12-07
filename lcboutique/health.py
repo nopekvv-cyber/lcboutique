@@ -56,7 +56,7 @@ async def run_checks(bot: "LCBoutiqueBot") -> list[tuple[bool, str]]:
     elif getattr(bot, "_web_runner", None) is None:
         results.append((False, "Aplicația de editare: serverul nu a pornit. Trimiteți poza din Railway → Deploy Logs."))
     else:
-        results.append((True, "Aplicația de editare: activă (butonul 📝 Editare din chatul cu botul)."))
+        results.append((True, "Aplicația de editare: activă (butonul „🛍 Deschide aplicația” din chatul cu botul)."))
 
     schedule = bot.schedule
     queued = bot.storage.queue_count()

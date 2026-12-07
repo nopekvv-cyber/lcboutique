@@ -1,6 +1,6 @@
 """Mini-aplicația Telegram: pagina de editare a postărilor + API-ul ei (aiohttp).
 
-Se deschide din chatul privat cu botul (butonul „📝 Editare"). Fiecare cerere e verificată
+Se deschide din chatul privat cu botul (butonul „🛍 Deschide aplicația"). Fiecare cerere e verificată
 cu semnătura Telegram (initData), iar accesul îl au doar proprietara și ajutoarele ei.
 """
 

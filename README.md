@@ -49,7 +49,9 @@ după o repornire a botului.
 
 ## Mini-aplicația de editare
 
-În chatul privat cu botul apare butonul **📝 Editare** (sau scrieți `/app`). Din ea puteți:
+În chatul privat cu botul: butonul **🛍 Deschide aplicația** de lângă câmpul de scris, mesajul fixat sus cu același
+buton (botul îl trimite singur administratoarelor grupului privat) sau orice mesaj scris botului, la care răspunde
+cu butonul. Din aplicație puteți:
 
 - vedea toate produsele ca într-un catalog (poză, preț, cod), căuta după cod/nume și filtra pe topic;
 - schimba prețul (cu butoanele −50 / +50 sau scris), denumirea, codul, mărimile, culorile, materialul,

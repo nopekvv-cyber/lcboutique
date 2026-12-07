@@ -40,6 +40,11 @@ from .topics import TopicStore, decode, encode, match_topic
 log = logging.getLogger(__name__)
 
 MAX_ALBUM = 10  # limita Telegram pentru un album
+APP_LABEL = "🛍 Deschide aplicația"
+APP_WELCOME = (
+    "👋 Bună! Aici este aplicația LC boutique: produsele, prețurile, reducerile și programul de publicare.\n\n"
+    "Apăsați butonul de mai jos (sau butonul „🛍 Deschide aplicația” de lângă locul unde scrieți)."
+)
 DUPLICATE_DAYS = 30  # același cod nu se republică automat în acest interval
 SCHEDULER_TICK = 20  # secunde între verificările programului de publicare
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)  # fără previzualizarea linkului Instagram sub text
@@ -156,6 +161,13 @@ class LCBoutiqueBot:
         # /actualizeaza (chatul privat): rescrie toate postările în formatul de acum
         self.app.add_handler(
             MessageHandler(filters.Regex(r"^/actualizeaza(@\w+)?\s*$") & ~filters.UpdateType.EDITED, self.on_refresh)
+        )
+        # orice text în chatul privat cu botul: răspunde cu butonul aplicației
+        self.app.add_handler(
+            MessageHandler(
+                filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND & ~filters.UpdateType.EDITED,
+                self.on_private_text,
+            )
         )
         # /pret 750 ca răspuns la o postare (sau la confirmarea ✅): schimbă prețul postării
         self.app.add_handler(
@@ -294,7 +306,7 @@ class LCBoutiqueBot:
         if self.cfg.public_url:
             try:
                 await app.bot.set_chat_menu_button(
-                    menu_button=MenuButtonWebApp("📝 Editare", WebAppInfo(self.cfg.public_url))
+                    menu_button=MenuButtonWebApp(APP_LABEL, WebAppInfo(self.cfg.public_url))
                 )
             except TelegramError:
                 log.exception("Nu am putut seta butonul mini-aplicației")
@@ -305,6 +317,8 @@ class LCBoutiqueBot:
             self._spawn(self._send_health_report("🔎 Botul a pornit. Verificare:"))
             # publicarea programată + ce a rămas în coadă de dinainte de repornire
             self._spawn(self._scheduler_loop())
+            # butonul fixat al aplicației, trimis o dată administratoarelor grupului privat
+            self._spawn(self._greet_editors())
             self._schedule_publish()
 
     def _spawn(self, coro) -> None:
@@ -417,14 +431,52 @@ class LCBoutiqueBot:
             if not (msg.from_user and await self.user_can_edit(msg.from_user.id)):
                 await msg.reply_text("Bună! Acesta este asistentul LC boutique.")
                 return
-            button = InlineKeyboardButton("📝 Deschide editarea", web_app=WebAppInfo(self.cfg.public_url))
-        else:
-            # în grupuri Telegram nu permite butoane de mini-aplicație: trimitem spre chatul privat
-            button = InlineKeyboardButton("📝 Deschide editarea", url=f"https://t.me/{self.app.bot.username}?start=app")
+            await self._send_app_button(chat.id)
+            return
+        # în grupuri Telegram nu permite butoane de mini-aplicație: trimitem spre chatul privat
+        button = InlineKeyboardButton(APP_LABEL, url=f"https://t.me/{self.app.bot.username}?start=app")
         await msg.reply_text(
-            "Aici puteți edita postările publicate: titlu, cod, mărimi, material, culori, preț, topic.",
-            reply_markup=InlineKeyboardMarkup([[button]]),
+            "Aplicația se deschide din chatul privat cu botul:", reply_markup=InlineKeyboardMarkup([[button]])
         )
+
+    def _app_markup(self) -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup([[InlineKeyboardButton(APP_LABEL, web_app=WebAppInfo(self.cfg.public_url))]])
+
+    async def _send_app_button(self, chat_id: int, pin: bool = True) -> bool:
+        """Mesajul cu butonul mare al aplicației, fixat sus în chatul privat."""
+        try:
+            sent = await self.app.bot.send_message(chat_id, APP_WELCOME, reply_markup=self._app_markup())
+            if pin:
+                await self.app.bot.pin_chat_message(chat_id, sent.message_id, disable_notification=True)
+        except TelegramError:
+            log.info("Nu am putut trimite butonul aplicației în chatul %s", chat_id)
+            return False
+        self.storage.set_setting(f"app_button:{chat_id}", self.cfg.public_url)
+        return True
+
+    async def _greet_editors(self) -> None:
+        """După pornire: administratoarele grupului privat primesc (o dată) butonul fixat al aplicației."""
+        if not self.cfg.public_url:
+            return
+        try:
+            admins = await self.app.bot.get_chat_administrators(self.cfg.source_chat_id)
+        except TelegramError:
+            return
+        saved = self.storage.get_settings()
+        for admin in admins:
+            user = admin.user
+            if user.is_bot or saved.get(f"app_button:{user.id}") == self.cfg.public_url:
+                continue
+            # merge doar dacă persoana a scris măcar o dată botului (regula Telegram)
+            await self._send_app_button(user.id)
+
+    async def on_private_text(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Orice mesaj în chatul privat → butonul aplicației (fără să mai caute comanda)."""
+        msg = update.effective_message
+        if msg is None or msg.from_user is None or not self.cfg.public_url:
+            return
+        if await self.user_can_edit(msg.from_user.id):
+            await msg.reply_text("Apăsați ca să deschideți aplicația 👇", reply_markup=self._app_markup())
 
     async def _load_saved_topics(self, app: Application) -> None:
         try:
