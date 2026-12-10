@@ -740,20 +740,10 @@ class LCBoutiqueBot:
 
     async def _publish_one(self, item: Queued) -> bool:
         topic = TOPICS.get(item.category, item.category)
-        lost_topic = False
         try:
             text = render_post(item.product, item.price_lei, item.extra)
             media = [Media(**m) for m in item.media]
-            try:
-                sent = await self._send(text, media, item.category)
-            except BadRequest as exc:
-                thread = self.topics.thread_for(item.category)
-                if thread is None or "thread not found" not in str(exc).lower():
-                    raise
-                # topicul a fost șters/recreat: îl uităm și publicăm în General, ca să nu se blocheze coada
-                await self._forget_thread(thread)
-                lost_topic = True
-                sent = await self._send(text, media, item.category)
+            sent, lost_topic = await self._send_to_topic(text, media, item.category)
         except (TelegramError, ValueError) as exc:
             log.exception("Publicarea a eșuat")
             # nu blocăm coada: produsul trece la final și încercăm din nou data viitoare
@@ -798,11 +788,35 @@ class LCBoutiqueBot:
             )
         return True
 
+    async def _send_to_topic(self, text: str, media: list[Media], category: str) -> tuple[Sent, bool]:
+        """Ca _send, dar dacă topicul a fost șters îl uită și publică în General. (Sent, topic_pierdut)"""
+        try:
+            return await self._send(text, media, category), False
+        except BadRequest as exc:
+            thread = self.topics.thread_for(category)
+            if thread is None or "thread not found" not in str(exc).lower():
+                raise
+        await self._forget_thread(thread)
+        return await self._send(text, media, category), True
+
     async def _send(self, text: str, media: list[Media], category: str) -> Sent:
-        """Publică textul și pozele în topicul categoriei: întâi pozele, textul la final."""
+        """Publică textul și pozele în topicul categoriei: întâi pozele, textul la final.
+
+        Dacă publicarea se oprește la jumătate, șterge ce a apucat să trimită (fără poze dublate la reîncercare).
+        """
+        result = Sent(0, False)
+        try:
+            return await self._send_parts(text, media, category, result)
+        except Exception:
+            await self._delete_messages(result.message_ids)
+            raise
+
+    async def _send_parts(self, text: str, media: list[Media], category: str, result: Sent) -> Sent:
         bot = self.app.bot
         chat = self.cfg.target_chat_id
         thread_id = self.topics.thread_for(category)
+        if thread_id == 1:
+            thread_id = None  # „General" nu primește message_thread_id (Telegram îl refuză)
         topic = {"message_thread_id": thread_id}
         if not media:
             msg = await _retry(lambda: bot.send_message(chat, text, parse_mode=ParseMode.HTML, link_preview_options=NO_PREVIEW, **topic))
@@ -810,7 +824,7 @@ class LCBoutiqueBot:
 
         caption_on_media = fits_caption(text)
         chunks = split_albums(media)
-        result = Sent(0, caption_on_media, thread_id=thread_id)
+        result.is_caption, result.thread_id = caption_on_media, thread_id
         for n, chunk in enumerate(chunks):
             if n:
                 await asyncio.sleep(PAUSE_BETWEEN_POSTS)  # multe albume la rând: evităm limitele Telegram
@@ -869,7 +883,7 @@ class LCBoutiqueBot:
         )
         if moved:
             media = [Media(**m) for m in post.media]
-            sent = await self._send(new_text, media, category)
+            sent, _ = await self._send_to_topic(new_text, media, category)
             await self._delete_messages(post.message_ids)
             post.text_message_id, post.is_caption = sent.text_message_id, sent.is_caption
             post.message_ids, post.media_group_ids, post.thread_id = (

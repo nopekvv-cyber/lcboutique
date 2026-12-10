@@ -327,3 +327,41 @@ def test_failed_item_does_not_block_queue_and_reports_once():
     assert bot.storage.list_queue()[0].extra["fails"] == 1
     assert bot.storage.count() == 1
     assert sum("Nu am putut publica" in r for r in bot.reports) == 1
+
+
+def test_half_sent_product_is_cleaned_up_before_retry():
+    from lcboutique.bot import LCBoutiqueBot as Real
+    from telegram.error import TelegramError
+
+    bot = make_bot()
+    bot._send = Real._send.__get__(bot)  # publicarea adevărată, cu Telegram simulat
+    deleted = []
+
+    class Tg(FakeTelegram):
+        groups = 0
+
+        async def send_media_group(self, chat, items, **kw):
+            Tg.groups += 1
+            if Tg.groups == 2:
+                raise TelegramError("network")
+            return [SimpleNamespace(message_id=700 + i, media_group_id="g") for i in range(len(items))]
+
+        async def delete_messages(self, chat, ids):
+            deleted.extend(ids)
+
+    bot.app = SimpleNamespace(bot=Tg())
+    item = ready("BIG")
+    item.media = [Media("photo", f"p{i}") for i in range(14)]
+
+    async def run():
+        await bot._enqueue(item)
+        await bot._publish_due()
+
+    import lcboutique.bot as botmod
+    pause, botmod.PAUSE_BETWEEN_POSTS = botmod.PAUSE_BETWEEN_POSTS, 0
+    try:
+        asyncio.run(run())
+    finally:
+        botmod.PAUSE_BETWEEN_POSTS = pause
+    assert deleted == list(range(700, 707))  # primul album, trimis deja, a fost șters
+    assert bot.storage.queue_count() == 1 and bot.storage.count() == 0
