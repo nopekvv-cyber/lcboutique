@@ -269,6 +269,7 @@ class LCBoutiqueBot:
             await msg.reply_text(f"Nu recunosc categoria „{name}”. Categorii posibile:\n{options}")
             return
         self.topics.assign(key, msg.message_thread_id)
+        self._clear_bad_thread(msg.message_thread_id)
         await self._persist_topics()
         await msg.reply_text(f"✅ Aici se publică: {TOPICS[key]}")
 
@@ -485,7 +486,25 @@ class LCBoutiqueBot:
             log.exception("Nu am putut citi topicurile salvate")
             return
         self.topics.merge_saved(saved)
+        for thread in self._bad_threads():
+            self.topics.forget(thread)  # ex. din variabila TOPICS, dar topicul a fost șters
         log.info("Topicuri cunoscute: %d din %d", len(self.topics.threads), len(TOPICS))
+
+    def _clear_bad_thread(self, thread_id: int) -> None:
+        bad = self._bad_threads()
+        if thread_id in bad:
+            self.storage.set_setting("bad_threads", ",".join(str(t) for t in sorted(bad - {thread_id})))
+
+    def _bad_threads(self) -> set[int]:
+        raw = self.storage.get_settings().get("bad_threads", "")
+        return {int(x) for x in str(raw).split(",") if x.strip().isdigit()}
+
+    async def _forget_thread(self, thread_id: int) -> list[str]:
+        """Topicul nu mai există în grup: îl uităm, ca produsele să nu rămână blocate."""
+        keys = self.topics.forget(thread_id)
+        self.storage.set_setting("bad_threads", ",".join(str(t) for t in sorted(self._bad_threads() | {thread_id})))
+        await self._persist_topics()
+        return keys
 
     async def _persist_topics(self) -> None:
         """Salvează topicurile în descrierea botului, ca să rămână și după redeploy."""
@@ -720,13 +739,42 @@ class LCBoutiqueBot:
         return done
 
     async def _publish_one(self, item: Queued) -> bool:
+        topic = TOPICS.get(item.category, item.category)
+        lost_topic = False
         try:
             text = render_post(item.product, item.price_lei, item.extra)
-            sent = await self._send(text, [Media(**m) for m in item.media], item.category)
+            media = [Media(**m) for m in item.media]
+            try:
+                sent = await self._send(text, media, item.category)
+            except BadRequest as exc:
+                thread = self.topics.thread_for(item.category)
+                if thread is None or "thread not found" not in str(exc).lower():
+                    raise
+                # topicul a fost șters/recreat: îl uităm și publicăm în General, ca să nu se blocheze coada
+                await self._forget_thread(thread)
+                lost_topic = True
+                sent = await self._send(text, media, item.category)
         except (TelegramError, ValueError) as exc:
             log.exception("Publicarea a eșuat")
-            await self._report(item.source_chat_id, item.source_message_id, f"❌ Publicarea a eșuat: {exc}")
+            # nu blocăm coada: produsul trece la final și încercăm din nou data viitoare
+            fails = int(item.extra.get("fails", 0)) + 1
+            item.extra["fails"] = fails
+            self.storage.update_queued(item)
+            self.storage.move_queued(item.id, "last")
+            if fails == 1:
+                await self._report(
+                    item.source_chat_id, item.source_message_id,
+                    f"❌ Nu am putut publica acum ({exc}). Produsul rămâne la Programate și încerc din nou mai târziu.",
+                )
             return False
+        item.extra.pop("fails", None)
+        if lost_topic:
+            await self._report(
+                item.source_chat_id, item.source_message_id,
+                f"⚠️ Topicul „{topic}” nu mai există în grup (a fost șters sau recreat), "
+                "așa că am publicat în General.\n"
+                f"Ca să repar: intrați în topicul „{topic}” din grup și scrieți acolo /id",
+            )
         self.storage.delete_queued(item.id)
         stored = self.storage.add_post(
             new_post(
@@ -737,7 +785,6 @@ class LCBoutiqueBot:
             )
         )
         if self.cfg.confirm_in_source:
-            topic = TOPICS.get(item.category, item.category)
             where = (
                 f"în topicul „{topic}”"
                 if sent.thread_id

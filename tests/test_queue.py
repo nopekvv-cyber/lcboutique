@@ -267,3 +267,63 @@ def test_meta_reports_queue_and_schedule():
     status, meta = asyncio.run(call(bot, "GET", "/api/meta"))
     assert meta["queue"] == 1 and meta["schedule"]["mode"] == "imediat"
     assert json.dumps(meta)  # serializabil
+
+
+# ---------- topic șters ----------
+
+def test_deleted_topic_falls_back_to_general_and_is_forgotten():
+    from telegram.error import BadRequest
+
+    bot = make_bot()
+    bot.topics.assign("rochite", 77)
+    calls = []
+
+    async def send(text, media, category):
+        thread = bot.topics.thread_for(category)
+        calls.append(thread)
+        if thread == 77:
+            raise BadRequest("Message thread not found")
+        return Sent(900 + len(calls), True, [900 + len(calls)], [], thread)
+
+    async def persist():
+        pass
+
+    bot._send, bot._persist_topics = send, persist
+
+    async def run():
+        await bot._enqueue(ready("A"))
+        await bot._enqueue(ready("B"))
+        await bot._publish_due()
+
+    asyncio.run(run())
+    assert calls == [77, None, None]  # o singură încercare greșită, apoi General
+    assert bot.storage.queue_count() == 0 and bot.storage.count() == 2
+    assert bot.topics.thread_for("rochite") is None and 77 in bot._bad_threads()
+    assert sum("nu mai există" in r and "/id" in r for r in bot.reports) == 1
+
+
+def test_failed_item_does_not_block_queue_and_reports_once():
+    from telegram.error import TelegramError
+
+    bot = make_bot()
+    scheduled(bot, [("10:00", 1), ("11:00", 1), ("12:00", 1)])
+
+    async def send(text, media, category):
+        if media[0].file_id == "f-BAD":
+            raise TelegramError("boom")
+        return Sent(901, True, [901], [], None)
+
+    bot._send = send
+
+    async def run():
+        await bot._enqueue(ready("BAD"))
+        await bot._enqueue(ready("OK"))
+        await bot._scheduler_tick(datetime(2026, 12, 7, 10, 5, tzinfo=TZ))
+        await bot._scheduler_tick(datetime(2026, 12, 7, 11, 0, 5, tzinfo=TZ))  # BAD eșuează → trece la final
+        await bot._scheduler_tick(datetime(2026, 12, 7, 12, 0, 5, tzinfo=TZ))  # OK se publică
+
+    asyncio.run(run())
+    assert [q.product["code"] for q in bot.storage.list_queue()] == ["BAD"]
+    assert bot.storage.list_queue()[0].extra["fails"] == 1
+    assert bot.storage.count() == 1
+    assert sum("Nu am putut publica" in r for r in bot.reports) == 1

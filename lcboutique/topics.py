@@ -141,6 +141,16 @@ class TopicStore:
         log.info("Topic: %s → %s", TOPICS[key], thread_id)
         return True
 
+    def forget(self, thread_id: int) -> list[str]:
+        """Uită topicul (nu mai există în grup). Întoarce categoriile afectate."""
+        keys = [k for k, t in self.threads.items() if t == thread_id]
+        for k in keys:
+            del self.threads[k]
+        if keys:
+            self._save()
+            log.warning("Topicul %s nu mai există: %s", thread_id, keys)
+        return keys
+
     def _save(self) -> None:
         if not self.path:
             return
