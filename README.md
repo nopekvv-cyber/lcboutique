@@ -39,7 +39,7 @@ Puteți trimite oricâte produse odată în grupul privat. Botul le procesează 
 edita (preț, culori, reducere…) înainte de publicare, publica imediat sau scoate din coadă. Coada se păstrează și
 după o repornire a botului.
 
-**Același cod nu se publică de două ori** în 30 de zile: botul vă anunță în grupul privat și nu dublează postarea.
+**Același cod nu se publică de două ori în aceeași zi** (ora Moldovei): botul vă anunță în grupul privat. În zilele următoare, același cod se publică normal.
 
 ## Reducere și stoc epuizat
 

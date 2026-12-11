@@ -160,7 +160,25 @@ def test_duplicate_code_is_not_queued_or_republished():
     asyncio.run(run())
     assert len(bot.app.bot.sent) == 1
     assert any("deja în coada" in r for r in bot.reports)
-    assert any("a fost deja publicat" in r and "Ridică sus" in r for r in bot.reports)
+    assert any("a fost deja publicat azi" in r for r in bot.reports)
+
+
+def test_same_code_is_published_again_on_another_day():
+    bot = make_bot()
+
+    async def run():
+        await bot._enqueue(ready("983"))
+        await bot._publish_due()
+        # postarea a fost ieri (înainte de miezul nopții, ora Moldovei)
+        midnight = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        bot.storage.db.execute("UPDATE posts SET created_at = ?", (midnight - 60,))
+        bot.storage.db.commit()
+        await bot._enqueue(ready("983"))
+        await bot._publish_due()
+
+    asyncio.run(run())
+    assert len(bot.app.bot.sent) == 2 and bot.storage.count() == 2
+    assert not any("deja" in r for r in bot.reports)
 
 
 def test_queue_survives_restart():

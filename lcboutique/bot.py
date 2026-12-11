@@ -45,7 +45,6 @@ APP_WELCOME = (
     "👋 Bună! Aici este aplicația LC boutique: produsele, prețurile, reducerile și programul de publicare.\n\n"
     "Apăsați butonul de mai jos (sau butonul „🛍 Deschide aplicația” de lângă locul unde scrieți)."
 )
-DUPLICATE_DAYS = 30  # același cod nu se republică automat în acest interval
 SCHEDULER_TICK = 20  # secunde între verificările programului de publicare
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)  # fără previzualizarea linkului Instagram sub text
 _POST_LINK = re.compile(r"t\.me/(?:c/\d+|\w+)/(\d+)")
@@ -652,16 +651,16 @@ class LCBoutiqueBot:
     async def _enqueue(self, post: ReadyPost) -> None:
         """Pune produsul în coadă (sau îl refuză dacă același cod e deja publicat/în coadă)."""
         code = post.product.code if post.product else ""
-        found = self.storage.find_code(code, time.time() - DUPLICATE_DAYS * 86400) if code else None
+        # același cod: o singură dată pe zi (ora Moldovei); în zilele următoare se publică din nou
+        today = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        found = self.storage.find_code(code, today) if code else None
         if found:
-            where, item_id, when = found
-            date = datetime.fromtimestamp(when, TZ).strftime("%d.%m")
+            where, item_id, _ = found
             text = (
                 f"⚠️ Codul {code} e deja în coada de publicare (nr. {item_id}). Nu l-am pus a doua oară."
                 if where == "queue"
-                else f"⚠️ Codul {code} a fost deja publicat pe {date} (nr. {item_id}). Nu l-am publicat din nou.\n"
-                "Ca să apară sus, deschideți-l în aplicație → „Ridică sus în topic”. Dacă vreți totuși o postare "
-                "nouă, ștergeți-o pe cea veche din aplicație și trimiteți produsul din nou."
+                else f"⚠️ Codul {code} a fost deja publicat azi (nr. {item_id}). Nu l-am pus de două ori în aceeași zi.\n"
+                "Mâine îl puteți trimite din nou și se publică normal."
             )
             await self._report(post.source_chat_id, post.source_message_id, text)
             return
